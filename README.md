@@ -1,8 +1,12 @@
 <div align="center">
 
+<img src="Resources/Icon/AppIcon.svg" width="112" height="112" alt="ClaudeHop app icon: two overlapping Claude marks, one per account">
+
 # ClaudeHop
 
-**Switch between multiple Claude Desktop accounts in one click, while sharing sessions, sidebar sections and settings across them.**
+**A Claude Desktop account switcher: switch between multiple Claude accounts in one click on macOS, Windows and Linux, while sharing Claude Code sessions, sidebar sections and settings across them.**
+
+[**Download for macOS, Windows or Linux**](https://github.com/AINNATE/ClaudeHop/releases/latest) · [Install](#installation) · [Usage](#usage) · [Command line](#command-line)
 
 [![CI](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml/badge.svg)](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
@@ -20,7 +24,7 @@ English · [Tiếng Việt](README.vi.md)
 
 Claude Desktop is signed in to one account at a time. If you use a personal and a work account, or several team accounts, switching means signing out and in again, and each account keeps its own sessions, sidebar and preferences.
 
-ClaudeHop keeps a saved sign-in for every account and swaps them for you. It can also keep your accounts in sync: the same Claude Code and Cowork sessions, the same sidebar sections and the same Claude preferences, everywhere.
+ClaudeHop is a free, open-source menu bar and system tray app that keeps a saved sign-in for every account and swaps them for you, so you can use multiple Claude accounts on one computer without signing out. It can also keep your accounts in sync: the same Claude Code and Cowork sessions, the same sidebar sections and the same Claude preferences, everywhere.
 
 ## Features
 
@@ -46,7 +50,23 @@ Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community
 
 ## Installation
 
+### Download
+
+Get the package for your platform from the [latest release](https://github.com/AINNATE/ClaudeHop/releases/latest):
+
+| Platform | Download |
+|---|---|
+| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.zip` |
+| Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
+| Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
+
+Then follow the steps for your platform below. Installed packages keep themselves up to date (see [Updates](#updates)).
+
 ### macOS
+
+Unzip `ClaudeHop-<version>-macos.zip` and move `ClaudeHop.app` to `/Applications`. The app is not notarized by Apple, so the first time macOS blocks it: open **System Settings ▸ Privacy & Security** and choose **Open Anyway**.
+
+Or build from source:
 
 ```bash
 git clone https://github.com/AINNATE/ClaudeHop.git
@@ -203,6 +223,20 @@ The ClaudeHop folder holds the saved sign-ins and the backups (`session-backups/
 - Sessions sync only when you switch, so a session created on one account appears on the others after the next switch.
 - Instances started with their own `--user-data-dir` are left alone.
 - ClaudeHop relies on Claude Desktop's internal storage layout, which can change between releases. If switching misbehaves after a Claude update, please [open an issue](https://github.com/AINNATE/ClaudeHop/issues).
+
+## FAQ
+
+**Can I use two Claude accounts in Claude Desktop?**
+Claude Desktop itself signs in to one account at a time. ClaudeHop saves the sign-in of each account and switches between them in one click, so you don't sign out and in again.
+
+**Do my Claude Code sessions follow me when I switch accounts?**
+Yes, if you turn on **Sessions** sync for that account. Claude Code and Cowork sessions are shared with the master account, so the same history is there after you switch.
+
+**Where are my sign-ins stored?**
+Only on your computer, encrypted with the operating system's key store (Keychain, libsecret or DPAPI). ClaudeHop sends nothing to any server; it only downloads its own updates from GitHub Releases.
+
+**Does it work with Claude Desktop on Linux?**
+Yes, with community builds of Claude Desktop that store data in `~/.config/Claude`, such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
 
 ## Development
 
