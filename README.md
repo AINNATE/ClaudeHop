@@ -1,6 +1,6 @@
 # ClaudeHop
 
-App nhỏ trên thanh menu macOS để đổi nhanh giữa nhiều tài khoản **Claude Desktop**. Session, cài đặt và MCP vẫn dùng chung, không bị tách ra.
+App nhỏ trên thanh menu macOS để đổi nhanh giữa nhiều tài khoản **Claude Desktop**. Session, cài đặt và MCP vẫn dùng chung, không bị tách ra. Có bản Linux (CLI `claudehop` + icon khay), xem mục [Linux](#linux).
 
 > ClaudeHop là dự án cá nhân, không liên kết và không được Anthropic bảo trợ. "Claude" là nhãn hiệu của Anthropic.
 >
@@ -111,6 +111,36 @@ Phát hành một bản mới (cần `gh` đã đăng nhập, repo phải public
 
 Lần chạy đầu, script tạo khoá ký: khoá bí mật lưu trong login Keychain ("ClaudeHop update signing key"), khoá công khai ghi vào `Resources/UpdatePublicKey.txt`. Mất khoá bí mật thì các bản đã cài không nhận bản mới nữa, phải cài lại bằng tay. Sau đó script đặt version, chạy test, build, nén `dist/ClaudeHop-<version>.zip`, ký, rồi `gh release create`.
 
+## Linux
+
+Anthropic chưa phát hành Claude Desktop cho Linux; ClaudeHop chạy với các bản cộng đồng đóng gói lại Claude Desktop bằng Electron (ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian), cài lệnh `claude-desktop` hoặc AppImage). Các bản này lưu dữ liệu ở `~/.config/Claude` (theo `XDG_CONFIG_HOME`), cùng bố cục như bản macOS, nên cơ chế hoán đổi đăng nhập và đồng bộ giống hệt. Token trong `config.json` được Claude mã hoá bằng khoá trong keyring (libsecret/KWallet), vì vậy snapshot cũng chỉ dùng được trên đúng máy đó.
+
+Bản Linux gồm hai phần:
+
+- **`claudehop`** (CLI, đủ chức năng): `list`, `status`, `switch <tài khoản>`, `save [tên]`, `add`, `rename`, `delete`, `master [<tài khoản>|--none]`, `sync-options <tài khoản> --sessions|--sidebar|--settings on|off`, `sync`. `<tài khoản>` là tên, số thứ tự trong `list` hoặc phần đầu UUID. Thêm `--json` để script đọc, `--no-launch` để không mở lại Claude, `--force` để buộc thoát Claude khi nó không chịu thoát. `claudehop help` liệt kê đủ.
+- **`claudehop-tray`**: icon trên khay hệ thống (AppIndicator/StatusNotifier) với menu như bản macOS: đổi tài khoản, lưu/thêm tài khoản, chọn master, chọn mỗi tài khoản đồng bộ gì, đồng bộ ngay. Tray chỉ gọi lại `claudehop`.
+
+Cài đặt (vào `~/.local`, không cần sudo; cần [Swift](https://www.swift.org/install/linux/) để build):
+
+```bash
+./scripts/install-linux.sh --autostart
+```
+
+Script build bản release (thư viện Swift nhúng tĩnh), chép vào `~/.local/lib/claudehop/`, tạo `~/.local/bin/claudehop` và `claudehop-tray`, thêm mục "ClaudeHop" vào menu ứng dụng; `--autostart` cho tray tự mở khi đăng nhập. Gỡ: `./scripts/install-linux.sh --uninstall` (tài khoản đã lưu vẫn còn trong `~/.config/ClaudeHop`).
+
+Tray cần GTK và AppIndicator cho Python, cùng một panel hiện được icon StatusNotifier (XFCE: plugin "Status Notifier"; GNOME: extension AppIndicator). Trên Debian/Kali/Ubuntu:
+
+```bash
+sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
+```
+
+Chi tiết riêng của Linux:
+
+- Thư mục dữ liệu của ClaudeHop: `${XDG_CONFIG_HOME:-~/.config}/ClaudeHop`.
+- ClaudeHop tìm Claude Desktop trong `/proc` (process của chính bạn có `claude-desktop`, `Claude.AppImage` hay `.mount_Claude` trong lệnh chạy; không đụng tới `claude` của Claude Code), thoát nó bằng SIGTERM như khi chọn Quit, rồi mở lại bằng lệnh `claude-desktop` (hoặc dòng `Exec=` của file `.desktop` có chữ "claude"). Lệnh khác thì đặt `CLAUDEHOP_CLAUDE_COMMAND`, ví dụ `CLAUDEHOP_CLAUDE_COMMAND=~/Apps/Claude.AppImage`.
+- Ngôn ngữ theo `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` (ví dụ `LANG=vi_VN.UTF-8`).
+- Chạy thử không đụng dữ liệu thật: đặt `CLAUDEHOP_CLAUDE_DATA_DIR` và `CLAUDEHOP_DATA_DIR` sang thư mục khác; khi đó ClaudeHop chỉ thấy (và chỉ tắt) instance Claude mở bằng `--user-data-dir=<thư mục đó>`. `./scripts/linux-smoke-test.sh` chạy toàn bộ luồng như vậy với một "Claude" giả.
+
 ## Lưu ý
 
 - **Đổi tài khoản sẽ khởi động lại Claude.** Các session Code/Cowork đang chạy dở sẽ bị dừng như khi bạn tự ⌘Q. Lịch sử session thì vẫn còn.
@@ -124,6 +154,6 @@ swift build
 ./scripts/test.sh   # test trên một thư mục Claude giả, không đụng dữ liệu thật
 ```
 
-Mã nguồn chia ba phần: `Sources/ClaudeHopCore/` (chỉ Foundation, build được trên macOS/Linux/Windows: snapshot đăng nhập, đồng bộ session/section/cài đặt, logic đổi tài khoản), `Sources/ClaudeHop/` (app menu bar macOS) và test tương ứng trong `Tests/`. Thoát / mở Claude là phần riêng của từng nền tảng, cài theo protocol `ClaudeAppController` của core.
+Mã nguồn chia các phần: `Sources/ClaudeHopCore/` (chỉ Foundation, build được trên macOS/Linux/Windows: snapshot đăng nhập, đồng bộ session/section/cài đặt, logic đổi tài khoản), `Sources/ClaudeHopCLI/` + `Sources/ClaudeHopCommand/` (CLI `claudehop`; trên macOS build ra `claudehop-cli` để không trùng tên app trên ổ không phân biệt hoa thường), `Sources/ClaudeHop/` (app menu bar macOS), `linux/claudehop-tray` (tray Linux) và test trong `Tests/`. Thoát / mở Claude là phần riêng của từng nền tảng, cài theo protocol `ClaudeAppController` của core (`MacClaudeApp`, `LinuxClaudeApp`). Trên Linux, `swift build` và `swift test` chỉ build core + CLI (target macOS chỉ khai báo khi build trên macOS).
 
 Icon được vẽ từ logo Claude: hai dấu chồng lệch nhau cho ý "nhiều tài khoản". SVG nguồn nằm trong `Resources/Icon/` (`AppIcon.svg` cho icon app, `MenuBarIcon.svg` là bản template đơn sắc cho thanh menu). Sửa SVG xong thì chạy `./scripts/make-icon.sh` (cần `brew install librsvg`) để dựng lại `Resources/AppIcon.icns` và `Resources/MenuBarIcon*.png`.
