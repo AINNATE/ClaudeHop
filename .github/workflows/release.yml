@@ -103,6 +103,8 @@ jobs:
       - run: ./scripts/stamp-version.sh "$VERSION"
       - name: Build and package (Swift libraries linked statically)
         run: ./scripts/package-linux.sh "$VERSION"
+      - name: Show the shared libraries claudehop needs
+        run: ldd "build/linux/ClaudeHop-$VERSION-linux-x86_64/claudehop"
       - name: Install the package into a throwaway home
         run: |
           home="$(mktemp -d)"
