@@ -18,6 +18,7 @@
 "Force Quit" = "Buộc thoát";
 "Give this Claude account a name (for example: Personal, Work)." = "Đặt tên cho tài khoản Claude này (ví dụ: Cá nhân, Công ty).";
 "It may be waiting for a dialog or finishing a task. Force quit it to continue switching?" = "Có thể Claude đang chờ một hộp thoại hoặc đang chạy dở việc. Buộc thoát để tiếp tục đổi tài khoản?";
+"Language" = "Ngôn ngữ";
 "Launch at Login" = "Mở cùng máy";
 "Manage Accounts" = "Quản lý tài khoản";
 "ClaudeHop" = "ClaudeHop";

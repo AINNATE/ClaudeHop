@@ -19,6 +19,16 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
 
     private enum Column: String, CaseIterable {
         case name, master, sessions, sidebar, settings
+
+        var title: String {
+            switch self {
+            case .name: return L("Account")
+            case .master: return L("Master")
+            case .sessions: return L("Sessions")
+            case .sidebar: return L("Sections")
+            case .settings: return L("Settings")
+            }
+        }
     }
 
     private let store: ProfileStore
@@ -43,13 +53,12 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
             backing: .buffered,
             defer: false
         )
-        window.title = L("Manage Accounts")
         window.minSize = NSSize(width: 600, height: 280)
         window.isReleasedWhenClosed = false
         window.setFrameAutosaveName("ClaudeHopAccountsWindow2")
         super.init(window: window)
         buildContent()
-        reload()
+        applyLanguage()
     }
 
     @available(*, unavailable)
@@ -75,6 +84,21 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
             : L("Sessions: share Claude Code and Cowork sessions with the master. Sections: sidebar sections. Settings: permission modes, auto mode, preferred editor, dismissed tips and other Claude preferences. Changes apply from the next account switch. Drag rows to reorder the menu.")
     }
 
+    // Đặt lại mọi chữ cố định theo ngôn ngữ đang chọn (gọi lúc tạo và mỗi khi đổi ngôn ngữ);
+    // chữ trong các ô và dòng gợi ý thì reload() vẽ lại.
+    func applyLanguage() {
+        window?.title = L("Manage Accounts")
+        for tableColumn in table.tableColumns {
+            guard let column = Column(rawValue: tableColumn.identifier.rawValue) else { continue }
+            tableColumn.title = column.title
+        }
+        table.headerView?.needsDisplay = true
+        renameButton.title = L("Rename…")
+        deleteButton.title = L("Delete…")
+        stopButton.title = L("Stop Session Sync…")
+        reload()
+    }
+
     // MARK: - Layout
 
     private func buildContent() {
@@ -82,21 +106,16 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
             let tableColumn = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(column.rawValue))
             switch column {
             case .name:
-                tableColumn.title = L("Account")
                 tableColumn.minWidth = 160
                 tableColumn.width = 320
                 tableColumn.resizingMask = .autoresizingMask
             case .master:
-                tableColumn.title = L("Master")
                 tableColumn.width = 64
             case .sessions:
-                tableColumn.title = L("Sessions")
                 tableColumn.width = 76
             case .sidebar:
-                tableColumn.title = L("Sections")
                 tableColumn.width = 76
             case .settings:
-                tableColumn.title = L("Settings")
                 tableColumn.width = 76
             }
             if column != .name {
@@ -121,9 +140,9 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
 
-        configure(renameButton, L("Rename…"), #selector(renameSelected))
-        configure(deleteButton, L("Delete…"), #selector(deleteSelected))
-        configure(stopButton, L("Stop Session Sync…"), #selector(stopSync))
+        configure(renameButton, #selector(renameSelected))
+        configure(deleteButton, #selector(deleteSelected))
+        configure(stopButton, #selector(stopSync))
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -156,8 +175,7 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
         window?.contentView = content
     }
 
-    private func configure(_ button: NSButton, _ title: String, _ action: Selector) {
-        button.title = title
+    private func configure(_ button: NSButton, _ action: Selector) {
         button.bezelStyle = .rounded
         button.target = self
         button.action = action
@@ -221,7 +239,7 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
             let label = NSTextField(labelWithString: title)
             label.lineBreakMode = .byTruncatingTail
             label.font = isMaster ? .boldSystemFont(ofSize: NSFont.systemFontSize) : .systemFont(ofSize: NSFont.systemFontSize)
-            label.toolTip = String(format: L("Saved %@"), profile.savedAt.formatted(date: .abbreviated, time: .shortened))
+            label.toolTip = String(format: L("Saved %@"), profile.savedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Localization.shared.locale)))
             return centered(label, leading: true)
 
         case .master:
