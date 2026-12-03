@@ -117,6 +117,47 @@ Lần chạy đầu, script tạo khoá ký: khoá bí mật lưu trong login Ke
 - Instance mở bằng `--user-data-dir` (như app "Claude Work") có dữ liệu riêng, nên ClaudeHop bỏ qua và không tắt nó. Khi đã dùng ClaudeHop thì không cần instance đó nữa. Nếu muốn mang session cũ của tài khoản Work sang, hãy thoát cả hai instance rồi chép `Claude-Work/claude-code-sessions/<uuid>` và `Claude-Work/local-agent-mode-sessions/<uuid>` vào thư mục `Claude/` tương ứng. Đây là việc tuỳ chọn, nên sao lưu trước.
 - Cách lưu trữ ở trên là chi tiết nội bộ của Claude Desktop và có thể đổi theo phiên bản. Nếu sau một bản cập nhật mà đổi tài khoản không còn đúng, cần xem lại `ClaudeDesktop.authItems` và `authConfigKeys` trong `Sources/ClaudeHopCore/ClaudeDesktop.swift`.
 
+## Windows
+
+Bản Windows gồm `ClaudeHopTray.exe`: icon trên khay hệ thống (góc phải thanh taskbar), dùng chung toàn bộ logic với bản macOS (`ClaudeHopCore`). Bấm vào icon để mở menu: danh sách tài khoản (bấm để đổi), **Save Current Account…** / **Rename Current Account…**, **Add Account…**, **Manage Accounts…** (master + ô Sessions / Sections / Settings cho từng tài khoản, đổi tên, xoá, ↑ ↓ để đổi thứ tự), **Settings** (**Launch at Login**, **Show Data Folder**), **About**, **Quit**.
+
+Đường dẫn trên Windows:
+
+| | |
+|---|---|
+| Dữ liệu Claude Desktop | `%APPDATA%\Claude`; bản cài MSIX (Microsoft Store / bộ cài mới) ghi vào `%LOCALAPPDATA%\Packages\Claude_<publisher>\LocalCache\Roaming\Claude`, ClaudeHop tự chọn thư mục có `config.json` |
+| Claude Desktop đã cài | bản Squirrel: `%LOCALAPPDATA%\AnthropicClaude\app-<version>\claude.exe`; bản MSIX: mở qua `shell:AppsFolder\<family>!<app id>` |
+| Dữ liệu ClaudeHop | `%APPDATA%\ClaudeHop` (snapshot đăng nhập, `profiles.json`, backup, nhật ký `claudehop.log`) |
+| Chương trình | `%LOCALAPPDATA%\Programs\ClaudeHop` |
+
+Thoát Claude: ClaudeHop gửi `WM_CLOSE` tới cửa sổ của process chính (như bấm nút đóng). Nếu Claude chỉ ẩn xuống khay hệ thống mà không thoát, ClaudeHop hỏi có buộc thoát không (`TerminateProcess`) trước khi đổi tài khoản. Chỉ process `claude.exe` nằm trong thư mục cài của Claude Desktop được tính (không đụng `claude.exe` của Claude Code), và chỉ instance dùng đúng thư mục dữ liệu ClaudeHop đang quản lý (instance mở bằng `--user-data-dir` khác bị bỏ qua).
+
+Token trong `config.json` được Claude mã hoá bằng DPAPI của tài khoản Windows, nên snapshot chỉ dùng được trên đúng máy và đúng user Windows đó.
+
+### Cài đặt trên Windows
+
+Tải `ClaudeHop-windows-x64.zip`, giải nén, rồi trong PowerShell ở thư mục đó:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -LaunchAtLogin
+```
+
+Lệnh chép vào `%LOCALAPPDATA%\Programs\ClaudeHop`, tạo shortcut trong Start Menu và mở tray (không cần quyền admin). `-LaunchAtLogin` bật tự mở khi đăng nhập (đổi lại được trong menu Settings), `-AddToPath` thêm thư mục cài vào PATH. Gỡ: `.\uninstall.ps1` trong thư mục cài (giữ lại tài khoản đã lưu trong `%APPDATA%\ClaudeHop`, thêm `-RemoveData` để xoá).
+
+### Build trên Windows
+
+Cần Swift for Windows và Visual Studio Build Tools (VC tools + Windows SDK):
+
+```powershell
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --quiet --norestart --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621"
+winget install --id Swift.Toolchain -e
+.\scripts\windows\test.ps1                # test core + Windows trên thư mục dữ liệu giả trong %TEMP%
+.\scripts\windows\test.ps1 -Integration   # thêm: mở / thoát Claude Desktop thật trên thư mục giả
+.\scripts\windows\build.ps1               # build release + build\windows\ClaudeHop-windows-x64.zip
+```
+
+Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. Tray đọc bản dịch ở `Resources\vi.lproj` cạnh exe; icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.
+
 ## Phát triển
 
 ```bash
@@ -124,6 +165,6 @@ swift build
 ./scripts/test.sh   # test trên một thư mục Claude giả, không đụng dữ liệu thật
 ```
 
-Mã nguồn chia ba phần: `Sources/ClaudeHopCore/` (chỉ Foundation, build được trên macOS/Linux/Windows: snapshot đăng nhập, đồng bộ session/section/cài đặt, logic đổi tài khoản), `Sources/ClaudeHop/` (app menu bar macOS) và test tương ứng trong `Tests/`. Thoát / mở Claude là phần riêng của từng nền tảng, cài theo protocol `ClaudeAppController` của core.
+Mã nguồn chia các phần: `Sources/ClaudeHopCore/` (chỉ Foundation, build được trên macOS/Linux/Windows: snapshot đăng nhập, đồng bộ session/section/cài đặt, logic đổi tài khoản, cách bố trí bản cài Windows trong `WindowsClaudeLayout`), `Sources/ClaudeHop/` (app menu bar macOS), `Sources/ClaudeHopWindows/` (thoát / mở Claude bằng Win32) và `Sources/ClaudeHopTray/` (tray Windows), test tương ứng trong `Tests/`. Thoát / mở Claude là phần riêng của từng nền tảng, cài theo protocol `ClaudeAppController` của core.
 
 Icon được vẽ từ logo Claude: hai dấu chồng lệch nhau cho ý "nhiều tài khoản". SVG nguồn nằm trong `Resources/Icon/` (`AppIcon.svg` cho icon app, `MenuBarIcon.svg` là bản template đơn sắc cho thanh menu). Sửa SVG xong thì chạy `./scripts/make-icon.sh` (cần `brew install librsvg`) để dựng lại `Resources/AppIcon.icns` và `Resources/MenuBarIcon*.png`.
