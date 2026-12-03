@@ -2,6 +2,7 @@
 import PackageDescription
 
 // ClaudeHopCore: phần dùng chung, chỉ cần Foundation (macOS / Linux / Windows).
+// ClaudeHopCLI + ClaudeHopCommand: CLI `claudehop` dùng chung cho mọi nền tảng (lớp nền trên Linux/Windows).
 // ClaudeHop: app menu bar macOS (AppKit), chỉ khai báo khi build trên macOS.
 // ClaudeHopWindows + ClaudeHopTray: bản Windows, chỉ khai báo khi build trên Windows.
 //
@@ -18,6 +19,19 @@ coreDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
 var products: [Product] = [
     .library(name: "ClaudeHopCore", targets: ["ClaudeHopCore"]),
 ]
+// Trên macOS (ổ đĩa không phân biệt hoa thường) file `claudehop` trùng với app `ClaudeHop`, nên CLI
+// mang tên `claudehop-cli`; trên Linux/Windows là `claudehop`.
+#if os(macOS)
+products.append(.executable(name: "claudehop-cli", targets: ["ClaudeHopCommand"]))
+#else
+products.append(.executable(name: "claudehop", targets: ["ClaudeHopCommand"]))
+#endif
+
+// CLI trên Windows thoát/mở Claude qua WindowsClaudeApp (target ClaudeHopWindows, chỉ có trên Windows).
+var cliDependencies: [Target.Dependency] = ["ClaudeHopCore"]
+#if os(Windows)
+cliDependencies.append("ClaudeHopWindows")
+#endif
 
 var targets: [Target] = [
     .target(
@@ -25,9 +39,19 @@ var targets: [Target] = [
         dependencies: coreDependencies,
         path: "Sources/ClaudeHopCore"
     ),
+    .target(
+        name: "ClaudeHopCLI",
+        dependencies: cliDependencies,
+        path: "Sources/ClaudeHopCLI"
+    ),
+    .executableTarget(
+        name: "ClaudeHopCommand",
+        dependencies: ["ClaudeHopCLI"],
+        path: "Sources/ClaudeHopCommand"
+    ),
     .testTarget(
         name: "ClaudeHopCoreTests",
-        dependencies: ["ClaudeHopCore"],
+        dependencies: ["ClaudeHopCore", "ClaudeHopCLI"],
         path: "Tests/ClaudeHopCoreTests"
     ),
 ]
