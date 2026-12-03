@@ -44,6 +44,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         updateStatusButton()
 
+        // Đổi ngôn ngữ có hiệu lực ngay: menu dựng lại mỗi lần mở, còn nút trên thanh menu và
+        // cửa sổ quản lý tài khoản (nếu đang mở) thì vẽ lại chữ ở đây.
+        NotificationCenter.default.addObserver(
+            forName: Localization.languageDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.updateStatusButton()
+                self?.accountsWindow?.applyLanguage()
+            }
+        }
+
         // Cập nhật tên tài khoản trên thanh menu khi người dùng đăng nhập/đăng xuất trong Claude.
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.updateStatusButton() }
@@ -109,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = profile.id
             item.state = profile.id == current?.id ? .on : .off
             item.isEnabled = !busy
-            item.toolTip = String(format: L("Saved %@"), profile.savedAt.formatted(date: .abbreviated, time: .shortened))
+            item.toolTip = String(format: L("Saved %@"), profile.savedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Localization.shared.locale)))
             menu.addItem(item)
         }
         menu.addItem(.separator())
@@ -161,6 +172,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
+        let language = NSMenuItem(title: L("Language"), action: nil, keyEquivalent: "")
+        language.submenu = buildLanguageMenu()
+        menu.addItem(language)
+        menu.addItem(.separator())
+
         let showName = NSMenuItem(title: L("Show Account Name in Menu Bar"), action: #selector(toggleShowAccountName), keyEquivalent: "")
         showName.target = self
         showName.state = showsAccountName ? .on : .off
@@ -183,7 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         check.target = self
         check.isEnabled = configured && !isUpdating
         if UpdatePreferences.lastSuccessAt > 0 {
-            check.toolTip = String(format: L("Last checked %@"), Date(timeIntervalSince1970: UpdatePreferences.lastSuccessAt).formatted(date: .abbreviated, time: .shortened))
+            check.toolTip = String(format: L("Last checked %@"), Date(timeIntervalSince1970: UpdatePreferences.lastSuccessAt).formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Localization.shared.locale)))
         }
         menu.addItem(check)
         menu.addItem(.separator())
@@ -191,6 +207,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let folder = NSMenuItem(title: L("Show Data Folder"), action: #selector(showDataFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
+        return menu
+    }
+
+    // Tên ngôn ngữ ghi bằng chính ngôn ngữ đó (không dịch); mục đang chọn có dấu chọn kiểu radio.
+    private func buildLanguageMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let current = Localization.shared.language
+        for language in AppLanguage.allCases {
+            let item = NSMenuItem(title: language.nativeName, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = language.rawValue
+            item.state = language == current ? .on : .off
+            menu.addItem(item)
+        }
         return menu
     }
 
@@ -433,6 +464,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleAutoUpdateCheck() {
         UpdatePreferences.autoCheck.toggle()
         if UpdatePreferences.autoCheck { maybeAutoCheckForUpdates() }
+    }
+
+    @objc private func chooseLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String, let language = AppLanguage(rawValue: code) else { return }
+        Localization.shared.language = language
     }
 
     @objc private func toggleShowAccountName() {
