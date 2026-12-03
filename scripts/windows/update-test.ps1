@@ -152,3 +152,5 @@ try {
 }
 if ($failures -gt 0) { Write-Output "$failures check(s) failed"; exit 1 }
 Write-Output "Windows self-update test passed"
+# Lệnh claudehop cuối cùng (chữ ký sai) cố ý lỗi: đừng để mã thoát của nó thành mã của script.
+exit 0
