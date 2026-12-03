@@ -186,7 +186,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\test.ps1 -Integration
 powershell -ExecutionPolicy Bypass -File .\scripts\windows\build.ps1               # build release + build\windows\ClaudeHop-windows-x64.zip
 ```
 
-Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. Tray đọc bản dịch ở `Resources\vi.lproj` cạnh exe; icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.
+Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. CLI và tray đọc bản dịch ở `vi.lproj` cạnh exe và hiện tiếng Việt khi ngôn ngữ hiển thị của Windows là tiếng Việt; icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.
 
 ## Phát triển
 

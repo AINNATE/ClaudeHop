@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 // L() trong Localization.swift là internal của ClaudeHopCore; app và CLI gọi chuỗi dịch qua đây.
 public func localizedString(_ key: String) -> String {
@@ -14,7 +17,22 @@ public func localizedString(_ key: String) -> String {
 // bản tiếng Anh. Ở đây tự chọn ngôn ngữ theo biến môi trường kiểu POSIX rồi đọc bảng dịch đó.
 // Lưu ý: Bundle.developmentLocalization làm crash corelibs Foundation, đừng gọi.
 public enum EnvironmentLocalization {
-    public static let table: [String: String] = load(languages: preferredLanguages())
+    public static let table: [String: String] = load(languages: preferredLanguages() + systemLanguages())
+
+    // Ngôn ngữ giao diện của hệ điều hành khi không có biến môi trường kiểu POSIX. Windows không đặt
+    // LANG: dùng ngôn ngữ hiển thị của người dùng (GetUserDefaultUILanguage → "vi-VN" → "vi").
+    public static func systemLanguages() -> [String] {
+        #if os(Windows)
+        let language = GetUserDefaultUILanguage()
+        var buffer = [WCHAR](repeating: 0, count: 85) // LOCALE_NAME_MAX_LENGTH
+        let length = LCIDToLocaleName(DWORD(language), &buffer, Int32(buffer.count), 0)
+        guard length > 1 else { return [] }
+        let name = String(decoding: buffer[0..<Int(length - 1)], as: UTF16.self)
+        return preferredLanguages(["LANG": name])
+        #else
+        return []
+        #endif
+    }
 
     // Mã ngôn ngữ theo thứ tự ưu tiên của gettext: LANGUAGE (danh sách "vi:en"), LC_ALL, LC_MESSAGES, LANG.
     public static func preferredLanguages(_ environment: [String: String] = ProcessInfo.processInfo.environment) -> [String] {

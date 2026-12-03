@@ -6,12 +6,15 @@
 #
 #   powershell -ExecutionPolicy Bypass -File .\scripts\windows\smoke-test.ps1 [-ClaudeHop <exe>] [-Force]
 #
+# Mặc định dùng claudehop.exe bản debug trong `swift build --show-bin-path`.
+#
 # -Force: chạy qua SSH. Cửa sổ mở từ phiên SSH nằm trên desktop không tương tác nên không bao giờ
 # "hiện", WM_CLOSE không có chỗ gửi: lệnh chạy với --force (buộc thoát) và chỉ kiểm tra việc mở lại.
 # Không có -Force (chạy trên desktop thật): kiểm tra cả việc thoát nhẹ nhàng bằng WM_CLOSE.
-param([string]$ClaudeHop = ".build\debug\claudehop.exe", [switch]$Force)
+param([string]$ClaudeHop = "", [switch]$Force)
 $ErrorActionPreference = "Stop"
 Set-Location (Resolve-Path "$PSScriptRoot\..\..")
+if (-not $ClaudeHop) { $ClaudeHop = Join-Path (swift build --show-bin-path | Select-Object -Last 1).Trim() "claudehop.exe" }
 $ClaudeHop = (Resolve-Path $ClaudeHop).Path
 
 $work = Join-Path $env:TEMP ("claudehop-smoke-" + [Guid]::NewGuid().ToString("N").Substring(0, 8))

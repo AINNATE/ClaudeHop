@@ -39,8 +39,8 @@ foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
 }
 
 Copy-Item "$root\Resources\Windows\ClaudeHop.ico", "$root\Resources\Windows\ClaudeHopTray.manifest" $stage
-New-Item -ItemType Directory -Force "$stage\Resources" | Out-Null
-Copy-Item -Recurse "$root\Resources\vi.lproj" "$stage\Resources\"
+# Bảng dịch đặt cạnh exe: Bundle.main của CLI và tray đọc <lang>.lproj ở đây.
+Copy-Item -Recurse "$root\Resources\vi.lproj" "$stage\"
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\uninstall.ps1" $stage
 
 $zip = Join-Path $out "ClaudeHop-windows-$arch.zip"
