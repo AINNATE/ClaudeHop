@@ -127,13 +127,13 @@ try {
             -not ((Get-Content $log -Raw) -match "NIM_ADD\) failed")
     }
 
-    # Menu: dòng trạng thái, 2 tài khoản, Save/Rename, Add, Manage, Settings, About, Quit + 3 vạch ngăn.
+    # Menu: dòng trạng thái, 2 tài khoản, Save/Rename, Add, Manage, Settings, Check for Updates, About, Quit + 3 vạch ngăn.
     [void]$U::PostMessageW($trayWindow, $trayCallback, [IntPtr]::Zero, [IntPtr]$WM_RBUTTONUP)
     Check "right click opens the menu" { WaitFor { (FindClass "#32768") -ne [IntPtr]::Zero } 5 }
     $menuWindow = (FindClass "#32768")
     $menu = $U::SendMessageW($menuWindow, $MN_GETHMENU, [IntPtr]::Zero, [IntPtr]::Zero)
     $items = $U::GetMenuItemCount($menu)
-    Check "menu has 12 items (got $items)" { $items -eq 12 }
+    Check "menu has 13 items (got $items)" { $items -eq 13 }
     [void]$U::PostMessageW($trayWindow, $WM_CANCELMODE, [IntPtr]::Zero, [IntPtr]::Zero)
     Check "menu closes" { WaitFor { (FindClass "#32768") -eq [IntPtr]::Zero } 5 }
 
