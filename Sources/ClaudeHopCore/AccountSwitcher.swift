@@ -1,26 +1,47 @@
-import AppKit
+import Foundation
+
+// Thoát / mở Claude Desktop: phần riêng của từng nền tảng (macOS: NSWorkspace; Linux: /proc + tín
+// hiệu; Windows: Win32). Chỉ tính instance dùng ClaudeDesktop.dataDirectory, bỏ qua instance mở
+// bằng --user-data-dir khác.
+@MainActor
+public protocol ClaudeAppController: AnyObject {
+    var isInstalled: Bool { get }
+    var isRunning: Bool { get }
+    // Thoát nhẹ nhàng (như Cmd+Q) rồi chờ mọi process tắt hẳn; quá hạn thì ném quitTimedOut.
+    func quit(timeout: TimeInterval) async throws
+    // Buộc tắt mọi process; không tắt được thì ném quitTimedOut.
+    func forceQuit() async throws
+    func launch() async throws
+}
 
 // Điều phối: thoát Claude → lưu đăng nhập của tài khoản hiện tại → nạp tài khoản đích → mở lại Claude.
 @MainActor
-final class AccountSwitcher {
+public final class AccountSwitcher {
     private let store: ProfileStore
-    private(set) var isBusy = false
-    var onStateChange: (() -> Void)?
+    private let app: ClaudeAppController
+    // Hỏi người dùng có buộc tắt Claude không khi nó không chịu thoát (false = huỷ).
+    private let confirmForceQuit: @MainActor () async -> Bool
+    public private(set) var isBusy = false
+    public var onStateChange: (() -> Void)?
+    // false: không bao giờ mở Claude sau khi làm xong (CLI --no-launch, chạy thử trên thư mục giả).
+    public var allowsLaunch = true
 
-    init(store: ProfileStore) {
+    public init(store: ProfileStore, app: ClaudeAppController, confirmForceQuit: @escaping @MainActor () async -> Bool) {
         self.store = store
+        self.app = app
+        self.confirmForceQuit = confirmForceQuit
     }
 
-    var currentProfile: Profile? {
+    public var currentProfile: Profile? {
         store.profile(forAccountUUID: ClaudeDesktop.currentAccountUUID())
     }
 
     // Đổi sang profile đích. Tài khoản hiện tại luôn được lưu lại trước (kể cả khi chưa có
     // trong danh sách) để không mất đăng nhập và để token vừa refresh được đồng bộ vào snapshot.
-    func switchTo(_ target: Profile) async throws {
+    public func switchTo(_ target: Profile) async throws {
         if let uuid = ClaudeDesktop.currentAccountUUID(), uuid == target.accountUUID {
             // Đã là tài khoản này: chỉ cần đưa Claude lên trước.
-            try await ClaudeDesktop.launch()
+            if allowsLaunch { try await app.launch() }
             return
         }
         // Lỗi đồng bộ (session, sidebar) không được chặn việc đổi tài khoản: gom lại, báo sau.
@@ -41,7 +62,7 @@ final class AccountSwitcher {
     }
 
     // Lưu tài khoản hiện tại rồi xoá đăng nhập, mở Claude ở màn hình login.
-    func addAccount() async throws {
+    public func addAccount() async throws {
         try await perform(relaunch: true) {
             try self.saveCurrentIfLoggedIn()
             try self.store.removeCurrentLogin()
@@ -50,7 +71,7 @@ final class AccountSwitcher {
     }
 
     // Lưu tài khoản đang đăng nhập (mới đăng nhập, chưa có tên) thành profile.
-    func saveCurrentLogin(name: String) async throws {
+    public func saveCurrentLogin(name: String) async throws {
         try await perform(relaunch: true) {
             let existing = self.store.profile(forAccountUUID: ClaudeDesktop.currentAccountUUID())
             try self.store.adoptCurrentLogin(into: existing, name: name)
@@ -58,7 +79,7 @@ final class AccountSwitcher {
     }
 
     // Chọn tài khoản master (nil = dừng đồng bộ). Cần thoát Claude để đổi thư mục session an toàn.
-    func setSessionMaster(_ profile: Profile?) async throws {
+    public func setSessionMaster(_ profile: Profile?) async throws {
         try await perform(relaunch: false) {
             try self.saveCurrentIfLoggedIn()
             try self.store.setMaster(profile)
@@ -67,8 +88,26 @@ final class AccountSwitcher {
         }
     }
 
+    // Đồng bộ ngay mà không đổi tài khoản: lưu tài khoản đang mở, gộp section của nó về master,
+    // đồng bộ session, rồi nhận cài đặt + section của master. Giống các bước đồng bộ khi đổi tài
+    // khoản, chỉ khác là tài khoản đích chính là tài khoản đang mở.
+    public func syncNow() async throws {
+        try await perform(relaunch: false) {
+            let current = try self.saveCurrentIfLoggedIn()
+            var syncError: Error?
+            if let current {
+                do { try self.store.pushSidebarToMaster(from: current) } catch { syncError = error }
+            }
+            do { try self.store.syncSessions() } catch { syncError = syncError ?? error }
+            let account = current?.accountUUID
+            do { try self.store.pullSettingsFromMaster(intoLiveAccount: account) } catch { syncError = syncError ?? error }
+            do { try self.store.pullSidebarFromMaster(intoLiveAccount: account) } catch { syncError = syncError ?? error }
+            if let syncError { throw syncError }
+        }
+    }
+
     // Xoá profile; nếu là master thì dừng đồng bộ trước để các tài khoản khác có lại bản riêng.
-    func delete(_ profile: Profile) async throws {
+    public func delete(_ profile: Profile) async throws {
         guard profile.id == store.masterProfileID else {
             try store.delete(profile)
             return
@@ -99,12 +138,12 @@ final class AccountSwitcher {
             onStateChange?()
         }
 
-        let wasRunning = ClaudeDesktop.isRunning
+        let wasRunning = app.isRunning
         do {
-            try await ClaudeDesktop.quit()
+            try await app.quit(timeout: 20)
         } catch ClaudeDesktopError.quitTimedOut {
-            guard confirmForceQuit() else { throw CancellationError() }
-            try await ClaudeDesktop.forceQuit()
+            guard await confirmForceQuit() else { throw CancellationError() }
+            try await app.forceQuit()
         }
 
         var workError: Error?
@@ -114,19 +153,9 @@ final class AccountSwitcher {
             workError = error
         }
 
-        if relaunch || wasRunning {
-            try await ClaudeDesktop.launch()
+        if allowsLaunch, relaunch || wasRunning {
+            try await app.launch()
         }
         if let workError { throw workError }
-    }
-
-    private func confirmForceQuit() -> Bool {
-        let alert = NSAlert()
-        alert.messageText = L("Claude Desktop is still running")
-        alert.informativeText = L("It may be waiting for a dialog or finishing a task. Force quit it to continue switching?")
-        alert.addButton(withTitle: L("Force Quit"))
-        alert.addButton(withTitle: L("Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn
     }
 }
