@@ -64,7 +64,13 @@ public enum WindowsUpdater {
                 WindowsLog.write("update: started swap script \(nativePath(script)) for \(nativePath(staged))")
                 return
             }
-            WindowsLog.write("update: CreateProcessW(flags \(flags)) failed, GetLastError \(GetLastError())")
+            let error = GetLastError()
+            if flags & CREATE_BREAKAWAY_FROM_JOB != 0 {
+                // Job của process cha không cho tách ra (vd runner GitHub Actions): chạy trong job đó.
+                WindowsLog.write("update: can't leave the parent job (GetLastError \(error)), starting the swap script inside it")
+            } else {
+                WindowsLog.write("update: CreateProcessW failed, GetLastError \(error)")
+            }
         }
         throw SoftwareUpdate.Failure.tool(powershell, Int32(bitPattern: GetLastError()))
     }

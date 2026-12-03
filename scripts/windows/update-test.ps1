@@ -48,6 +48,8 @@ public static class UpdateTestWin32 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, IntPtr title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, IntPtr title);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 }
 "@
 $WM_COMMAND = 0x0111
@@ -71,6 +73,18 @@ function Tray-Process {
     Get-Process ClaudeHopTray -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($InstallDir + "\", [StringComparison]::OrdinalIgnoreCase) } |
         Select-Object -First 1
+}
+# Cửa sổ ẩn của đúng process tray (tray vừa mở lại có thể chưa kịp tạo cửa sổ: message gửi tới
+# cửa sổ 0 sẽ mất).
+function Tray-Window($trayPid) {
+    $window = [IntPtr]::Zero
+    while ($true) {
+        $window = [UpdateTestWin32]::FindWindowExW([IntPtr]::Zero, $window, "ClaudeHopTrayWindow", [IntPtr]::Zero)
+        if ($window -eq [IntPtr]::Zero) { return $window }
+        $owner = [uint32]0
+        [void][UpdateTestWin32]::GetWindowThreadProcessId($window, [ref]$owner)
+        if ($owner -eq $trayPid) { return $window }
+    }
 }
 function Write-Feed($version) {
     $name = Package-Name $version
@@ -126,7 +140,9 @@ try {
     # 2. Tray: Check for Updates… → hộp thoại "ClaudeHop 9.9.1 is available" → Yes.
     Write-Feed "9.9.1"
     $oldTray = (Tray-Process).Id
-    $tray = [UpdateTestWin32]::FindWindowW("ClaudeHopTrayWindow", [IntPtr]::Zero)
+    $tray = [IntPtr]::Zero
+    Check (Wait-Until { $script:tray = Tray-Window $oldTray; $script:tray -ne [IntPtr]::Zero } 20) "reopened tray has its window"
+    Start-Sleep -Seconds 1
     [void][UpdateTestWin32]::PostMessageW($tray, $WM_COMMAND, [IntPtr]$checkForUpdatesCommand, [IntPtr]::Zero)
     $dialog = [IntPtr]::Zero
     $found = Wait-Until { $script:dialog = [UpdateTestWin32]::FindWindowW("#32770", "ClaudeHop 9.9.1 is available"); $script:dialog -ne [IntPtr]::Zero } 30
