@@ -21,35 +21,94 @@ final class LocalizationTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeLocalization() -> Localization {
-        Localization(defaults: defaults, resourceDirectories: [Self.resourcesDirectory])
+    // Danh sách ngôn ngữ hệ thống giả để test không phụ thuộc máy chạy test.
+    private func makeLocalization(system: [String] = ["en-US"]) -> Localization {
+        Localization(defaults: defaults, resourceDirectories: [Self.resourcesDirectory], systemLanguages: { system })
     }
 
-    // MARK: - Choosing the language
+    // MARK: - System mode
 
-    func testDefaultsToEnglishWhenNothingIsStored() {
-        let localization = makeLocalization()
-        XCTAssertEqual(localization.language, .english)
-        XCTAssertEqual(localization.string("Cancel"), "Cancel")
+    func testNothingStoredFollowsTheSystemLanguage() {
+        let vietnameseSystem = makeLocalization(system: ["vi-VN", "en-US"])
+        XCTAssertEqual(vietnameseSystem.preference, .system)
+        XCTAssertEqual(vietnameseSystem.language, .vietnamese)
+        XCTAssertEqual(vietnameseSystem.string("Cancel"), "Huỷ")
+
+        let englishSystem = makeLocalization(system: ["en-AU"])
+        XCTAssertEqual(englishSystem.language, .english)
+        XCTAssertEqual(englishSystem.string("Cancel"), "Cancel")
+    }
+
+    func testSystemModeUsesTheFirstSupportedLanguageAndFallsBackToEnglish() {
+        XCTAssertEqual(makeLocalization(system: ["fr-FR", "vi-VN", "en-US"]).language, .vietnamese)
+        XCTAssertEqual(makeLocalization(system: ["fr-FR", "en-GB", "vi"]).language, .english)
+        XCTAssertEqual(makeLocalization(system: ["fr-FR", "zh-Hans-CN"]).language, .english)
+        XCTAssertEqual(makeLocalization(system: []).language, .english)
+    }
+
+    func testChoosingSystemStoresItAndFollowsTheSystemAgain() {
+        let localization = makeLocalization(system: ["vi-VN"])
+        localization.preference = .fixed(.english)
+        XCTAssertEqual(localization.string("Settings"), "Settings")
+        localization.preference = .system
+        XCTAssertEqual(defaults.string(forKey: Localization.languageKey), "system")
+        XCTAssertEqual(localization.string("Settings"), "Cài đặt")
+        XCTAssertEqual(makeLocalization(system: ["vi-VN"]).preference, .system)
+    }
+
+    // Linux: corelibs bỏ qua LANG, nên danh sách ngôn ngữ hệ thống lấy từ biến môi trường kiểu gettext.
+    func testSystemLanguagesFromPOSIXEnvironment() {
+        func resolve(_ environment: [String: String]) -> AppLanguage {
+            LanguagePreference.system.resolve(systemLanguages: EnvironmentLocalization.preferredLanguages(environment))
+        }
+        XCTAssertEqual(resolve(["LANG": "vi_VN.UTF-8"]), .vietnamese)
+        XCTAssertEqual(resolve(["LANGUAGE": "fr:vi:en", "LANG": "en_US.UTF-8"]), .vietnamese)
+        XCTAssertEqual(resolve(["LC_ALL": "en_US.UTF-8", "LANG": "vi_VN.UTF-8"]), .english)
+        XCTAssertEqual(resolve(["LC_MESSAGES": "vi_VN", "LANG": "en_US.UTF-8"]), .vietnamese)
+        XCTAssertEqual(resolve(["LANG": "C.UTF-8"]), .english)
+        XCTAssertEqual(resolve([:]), .english)
+    }
+
+    func testLanguageCodeMatching() {
+        XCTAssertEqual(AppLanguage(languageCode: "vi-VN"), .vietnamese)
+        XCTAssertEqual(AppLanguage(languageCode: "vi_VN.UTF-8"), .vietnamese)
+        XCTAssertEqual(AppLanguage(languageCode: "EN"), .english)
+        XCTAssertNil(AppLanguage(languageCode: "fr-FR"))
+        XCTAssertNil(AppLanguage(languageCode: ""))
+    }
+
+    // MARK: - Explicit choice
+
+    // Người dùng đã chọn ở bản trước (lưu "en"/"vi") thì giữ nguyên, không đổi sang theo hệ thống.
+    func testExistingExplicitChoiceIsKept() {
+        defaults.set("en", forKey: Localization.languageKey)
+        let english = makeLocalization(system: ["vi-VN"])
+        XCTAssertEqual(english.preference, .fixed(.english))
+        XCTAssertEqual(english.language, .english)
+
+        defaults.set("vi", forKey: Localization.languageKey)
+        let vietnamese = makeLocalization(system: ["en-US"])
+        XCTAssertEqual(vietnamese.preference, .fixed(.vietnamese))
+        XCTAssertEqual(vietnamese.string("Cancel"), "Huỷ")
     }
 
     func testChoosingVietnameseTranslatesAndPersists() {
-        let localization = makeLocalization()
-        localization.language = .vietnamese
+        let localization = makeLocalization(system: ["en-US"])
+        localization.preference = .fixed(.vietnamese)
         XCTAssertEqual(localization.string("Cancel"), "Huỷ")
         XCTAssertEqual(defaults.string(forKey: Localization.languageKey), "vi")
 
         // Lần mở app sau đọc lại lựa chọn đã lưu.
-        let reopened = makeLocalization()
+        let reopened = makeLocalization(system: ["en-US"])
         XCTAssertEqual(reopened.language, .vietnamese)
         XCTAssertEqual(reopened.string("Language"), "Ngôn ngữ")
     }
 
     func testSwitchingBackToEnglishAppliesImmediately() {
-        let localization = makeLocalization()
-        localization.language = .vietnamese
+        let localization = makeLocalization(system: ["vi-VN"])
+        localization.preference = .fixed(.vietnamese)
         XCTAssertEqual(localization.string("Settings"), "Cài đặt")
-        localization.language = .english
+        localization.preference = .fixed(.english)
         XCTAssertEqual(localization.string("Settings"), "Settings")
         XCTAssertEqual(defaults.string(forKey: Localization.languageKey), "en")
     }
@@ -62,30 +121,34 @@ final class LocalizationTests: XCTestCase {
         ) { _ in posts += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
 
-        localization.language = .vietnamese
-        localization.language = .vietnamese
-        localization.language = .english
-        XCTAssertEqual(posts, 2)
+        localization.preference = .fixed(.vietnamese)
+        localization.preference = .fixed(.vietnamese)
+        localization.preference = .system
+        localization.preference = .system
+        localization.preference = .fixed(.english)
+        XCTAssertEqual(posts, 3)
     }
 
-    func testUnknownStoredLanguageFallsBackToEnglish() {
+    func testUnknownStoredValueFollowsTheSystem() {
         defaults.set("fr", forKey: Localization.languageKey)
-        XCTAssertEqual(makeLocalization().language, .english)
+        let localization = makeLocalization(system: ["vi-VN"])
+        XCTAssertEqual(localization.preference, .system)
+        XCTAssertEqual(localization.language, .vietnamese)
     }
 
     func testMissingTranslationOrTableFallsBackToEnglishKey() {
         let localization = makeLocalization()
-        localization.language = .vietnamese
+        localization.preference = .fixed(.vietnamese)
         XCTAssertEqual(localization.string("Not a real key"), "Not a real key")
 
-        let noResources = Localization(defaults: defaults, resourceDirectories: [])
+        let noResources = Localization(defaults: defaults, resourceDirectories: [], systemLanguages: { ["vi-VN"] })
         XCTAssertEqual(noResources.string("Cancel"), "Cancel")
     }
 
     func testLocaleFollowsChosenLanguage() {
-        let localization = makeLocalization()
+        let localization = makeLocalization(system: ["en-US"])
         XCTAssertEqual(localization.locale.language.languageCode?.identifier, "en")
-        localization.language = .vietnamese
+        localization.preference = .fixed(.vietnamese)
         XCTAssertEqual(localization.locale.language.languageCode?.identifier, "vi")
     }
 

@@ -1,14 +1,15 @@
 import Foundation
 
-// Ngôn ngữ giao diện do người dùng chọn trong app (Settings ▸ Language), không theo ngôn ngữ hệ thống.
-// Chỉ dùng Foundation để bản Linux/Windows dùng chung: bản dịch đọc thẳng từ
+// Ngôn ngữ giao diện: theo hệ thống (mặc định) hoặc do người dùng chọn riêng trong app
+// (Settings ▸ Language). Chỉ dùng Foundation để bản Linux/Windows dùng chung: bản dịch đọc thẳng từ
 // `<lang>.lproj/Localizable.strings` (key là bản tiếng Anh) bằng parser riêng, không qua
-// NSLocalizedString/Bundle vốn luôn chọn theo ngôn ngữ của hệ điều hành.
+// NSLocalizedString/Bundle.
 
 public enum AppLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case vietnamese = "vi"
 
+    // Dùng khi hệ thống không có ngôn ngữ nào app hỗ trợ.
     public static let `default`: AppLanguage = .english
 
     // Tên hiển thị bằng chính ngôn ngữ đó, không dịch, để ai cũng nhận ra ngôn ngữ của mình.
@@ -16,6 +17,49 @@ public enum AppLanguage: String, CaseIterable, Sendable {
         switch self {
         case .english: return "English"
         case .vietnamese: return "Tiếng Việt"
+        }
+    }
+
+    // "vi-VN", "vi_VN.UTF-8", "zh-Hans-CN" → so theo phần mã ngôn ngữ đầu tiên.
+    public init?(languageCode code: String) {
+        let base = code.split(whereSeparator: { "-_.@".contains($0) }).first.map { $0.lowercased() } ?? ""
+        self.init(rawValue: base)
+    }
+}
+
+// Lựa chọn lưu trong UserDefaults (key `appLanguage`): "system" hoặc mã ngôn ngữ. Chưa lưu gì thì là
+// `.system`; giá trị "en"/"vi" từ bản trước (chỉ có khi người dùng đã tự chọn) được giữ nguyên.
+public enum LanguagePreference: Equatable, Sendable {
+    case system
+    case fixed(AppLanguage)
+
+    public static let allCases: [LanguagePreference] = [.system] + AppLanguage.allCases.map(LanguagePreference.fixed)
+
+    public static let systemRawValue = "system"
+
+    public init(rawValue: String?) {
+        if let rawValue, let language = AppLanguage(rawValue: rawValue) {
+            self = .fixed(language)
+        } else {
+            self = .system
+        }
+    }
+
+    public var rawValue: String {
+        switch self {
+        case .system: return Self.systemRawValue
+        case .fixed(let language): return language.rawValue
+        }
+    }
+
+    // Ngôn ngữ thật sự dùng: ngôn ngữ đã chọn, hoặc ngôn ngữ đầu tiên trong danh sách ưu tiên của
+    // hệ thống mà app hỗ trợ, không có thì English.
+    public func resolve(systemLanguages: [String]) -> AppLanguage {
+        switch self {
+        case .fixed(let language):
+            return language
+        case .system:
+            return systemLanguages.lazy.compactMap(AppLanguage.init(languageCode:)).first ?? .default
         }
     }
 }
@@ -26,7 +70,7 @@ public enum AppLanguage: String, CaseIterable, Sendable {
 public final class Localization: NSObject, @unchecked Sendable {
     public static let shared = Localization()
 
-    // Gửi sau khi đổi ngôn ngữ để giao diện đang mở vẽ lại chữ (object là Localization vừa đổi).
+    // Gửi sau khi đổi lựa chọn ngôn ngữ để giao diện đang mở vẽ lại chữ (object là Localization vừa đổi).
     public static let languageDidChangeNotification = Notification.Name("ClaudeHopLanguageDidChange")
     public static let languageKey = "appLanguage"
     // Thư mục chứa các `<lang>.lproj`, dùng cho bản Linux/Windows và khi chạy từ `swift run`.
@@ -34,37 +78,71 @@ public final class Localization: NSObject, @unchecked Sendable {
 
     private let defaults: UserDefaults
     private let resourceDirectories: [URL]
+    private let systemLanguages: @Sendable () -> [String]
     private let lock = NSLock()
+    private var cachedPreference: LanguagePreference?
     private var cachedLanguage: AppLanguage?
     private var tables: [AppLanguage: [String: String]] = [:]
 
-    public init(defaults: UserDefaults = .standard, resourceDirectories: [URL]? = nil) {
+    // `systemLanguages`: danh sách mã ngôn ngữ ưu tiên của hệ thống (test truyền danh sách giả).
+    public init(defaults: UserDefaults = .standard, resourceDirectories: [URL]? = nil,
+                systemLanguages: @escaping @Sendable () -> [String] = Localization.systemLanguages) {
         self.defaults = defaults
         self.resourceDirectories = resourceDirectories ?? Self.defaultResourceDirectories()
+        self.systemLanguages = systemLanguages
         super.init()
     }
 
-    // Lưu theo từng máy (UserDefaults), mặc định English bất kể ngôn ngữ hệ thống.
-    public var language: AppLanguage {
+    // Danh sách ngôn ngữ ưu tiên của hệ điều hành, theo từng nền tảng.
+    public static func systemLanguages() -> [String] {
+        #if canImport(Darwin)
+        return Locale.preferredLanguages
+        #elseif os(Windows)
+        // Windows thường không đặt LANG: nối thêm ngôn ngữ giao diện của người dùng
+        // (GetUserDefaultUILanguage, EnvironmentLocalization.systemLanguages() của bản Windows).
+        return EnvironmentLocalization.preferredLanguages() + EnvironmentLocalization.systemLanguages()
+        #else
+        // corelibs Foundation bỏ qua LANG (Locale.preferredLanguages luôn là "en"): tự đọc
+        // LANGUAGE, rồi LC_ALL/LC_MESSAGES/LANG như gettext.
+        return EnvironmentLocalization.preferredLanguages()
+        #endif
+    }
+
+    // Lựa chọn của người dùng, lưu theo từng máy (UserDefaults); mặc định theo hệ thống.
+    public var preference: LanguagePreference {
         get {
             lock.lock(); defer { lock.unlock() }
-            if let cachedLanguage { return cachedLanguage }
-            let stored = defaults.string(forKey: Self.languageKey).flatMap(AppLanguage.init(rawValue:))
-            let language = stored ?? .default
-            cachedLanguage = language
-            return language
+            return storedPreference()
         }
         set {
             lock.lock()
-            let changed = cachedLanguage != newValue
+            let changed = storedPreference() != newValue
                 || defaults.string(forKey: Self.languageKey) != newValue.rawValue
             defaults.set(newValue.rawValue, forKey: Self.languageKey)
-            cachedLanguage = newValue
+            cachedPreference = newValue
+            cachedLanguage = nil
             lock.unlock()
             if changed {
                 NotificationCenter.default.post(name: Self.languageDidChangeNotification, object: self)
             }
         }
+    }
+
+    // Ngôn ngữ đang hiển thị (đã quy lựa chọn "theo hệ thống" ra ngôn ngữ cụ thể).
+    public var language: AppLanguage {
+        lock.lock(); defer { lock.unlock() }
+        if let cachedLanguage { return cachedLanguage }
+        let language = storedPreference().resolve(systemLanguages: systemLanguages())
+        cachedLanguage = language
+        return language
+    }
+
+    // Gọi khi đang giữ lock.
+    private func storedPreference() -> LanguagePreference {
+        if let cachedPreference { return cachedPreference }
+        let preference = LanguagePreference(rawValue: defaults.string(forKey: Self.languageKey))
+        cachedPreference = preference
+        return preference
     }
 
     // Locale cho định dạng ngày giờ khớp ngôn ngữ đã chọn, giữ vùng (region) của hệ thống.

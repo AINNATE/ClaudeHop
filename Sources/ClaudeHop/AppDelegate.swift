@@ -210,17 +210,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return menu
     }
 
-    // Tên ngôn ngữ ghi bằng chính ngôn ngữ đó (không dịch); mục đang chọn có dấu chọn kiểu radio.
+    // "System Default" theo ngôn ngữ ưu tiên của macOS; tên các ngôn ngữ ghi bằng chính ngôn ngữ đó
+    // (không dịch). Mục đang chọn có dấu chọn kiểu radio.
     private func buildLanguageMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        let current = Localization.shared.language
-        for language in AppLanguage.allCases {
-            let item = NSMenuItem(title: language.nativeName, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
+        let current = Localization.shared.preference
+        for preference in LanguagePreference.allCases {
+            let title: String
+            switch preference {
+            case .system: title = L("System Default")
+            case .fixed(let language): title = language.nativeName
+            }
+            let item = NSMenuItem(title: title, action: #selector(chooseLanguage(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = language.rawValue
-            item.state = language == current ? .on : .off
+            item.representedObject = preference.rawValue
+            item.state = preference == current ? .on : .off
             menu.addItem(item)
+            if preference == .system { menu.addItem(.separator()) }
         }
         return menu
     }
@@ -467,8 +474,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func chooseLanguage(_ sender: NSMenuItem) {
-        guard let code = sender.representedObject as? String, let language = AppLanguage(rawValue: code) else { return }
-        Localization.shared.language = language
+        guard let rawValue = sender.representedObject as? String else { return }
+        Localization.shared.preference = LanguagePreference(rawValue: rawValue)
     }
 
     @objc private func toggleShowAccountName() {

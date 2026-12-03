@@ -1,12 +1,10 @@
 import Foundation
 
 // L() trong Localization.swift là internal của ClaudeHopCore; app và CLI gọi chuỗi dịch qua đây.
+// Ngôn ngữ (theo hệ thống hoặc do người dùng chọn) do Localization quyết trên mọi nền tảng; trên
+// Linux/Windows nó lấy ngôn ngữ hệ thống từ EnvironmentLocalization bên dưới.
 public func localizedString(_ key: String) -> String {
-    #if canImport(Darwin)
-    return L(key)
-    #else
-    return EnvironmentLocalization.table[key] ?? L(key)
-    #endif
+    L(key)
 }
 
 // Trên Linux/Windows, Foundation (swift-corelibs) tìm thấy <lang>.lproj cạnh binary nhưng không lấy
