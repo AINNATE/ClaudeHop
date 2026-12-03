@@ -1,19 +1,30 @@
 #!/usr/bin/env bash
-# Build ClaudeHop.app (release) vào thư mục build/. Thêm --install để copy vào /Applications.
+# Build ClaudeHop.app (release) vào thư mục build/.
+#   --install     copy vào /Applications rồi mở
+#   --universal   build cho cả Apple Silicon và Intel (bản release do workflow release dùng)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/ClaudeHop.app"
+INSTALL=0
+ARCHS=()
+for arg in "$@"; do
+  case "$arg" in
+    --install) INSTALL=1 ;;
+    --universal) ARCHS=(--arch arm64 --arch x86_64) ;;
+    *) echo "Unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
 
 cd "$ROOT"
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/ClaudeHop"
+swift build -c release --product ClaudeHop ${ARCHS[@]+"${ARCHS[@]}"}
+BIN="$(swift build -c release --product ClaudeHop ${ARCHS[@]+"${ARCHS[@]}"} --show-bin-path)/ClaudeHop"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ClaudeHop"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
-# Khoá công khai để app xác thực bản cập nhật (tạo bởi scripts/release.sh lần đầu). Không có thì
+# Khoá công khai để app xác thực bản cập nhật (scripts/update-signing-key.sh generate). Không có thì
 # app vẫn kiểm tra và báo bản mới, nhưng chỉ mở trang release thay vì tự cài.
 if [[ -s "$ROOT/Resources/UpdatePublicKey.txt" ]]; then
   /usr/libexec/PlistBuddy -c "Add :CHUpdatePublicKey string $(tr -d '[:space:]' < "$ROOT/Resources/UpdatePublicKey.txt")" "$APP/Contents/Info.plist"
@@ -26,7 +37,7 @@ cp "$ROOT/Resources/AppIcon.icns" "$ROOT"/Resources/MenuBarIcon*.png "$APP/Conte
 codesign --force --deep --sign - "$APP"
 echo "Built: $APP"
 
-if [[ "${1:-}" == "--install" ]]; then
+if [[ $INSTALL == 1 ]]; then
   pkill -x ClaudeHop 2>/dev/null || true
   # App từng tên MultiClaude: thoát và gỡ bản cũ; ClaudeHop tự chuyển dữ liệu khi mở lần đầu.
   pkill -x MultiClaude 2>/dev/null || true

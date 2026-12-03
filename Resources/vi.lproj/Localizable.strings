@@ -77,6 +77,16 @@
 "The release has no ClaudeHop zip with a signature." = "Bản release không có file zip ClaudeHop kèm chữ ký.";
 "The downloaded update is not signed with ClaudeHop's key. It was not installed." = "Bản tải về không được ký bằng khoá của ClaudeHop nên không được cài.";
 "ClaudeHop can't replace itself at %@. Move it to the Applications folder and try again." = "ClaudeHop không tự thay được ở %@. Hãy chuyển app vào thư mục Applications rồi thử lại.";
+"The release has no signed ClaudeHop package for this computer." = "Bản release không có gói ClaudeHop kèm chữ ký cho máy này.";
+"ClaudeHop can't replace its files in %@." = "ClaudeHop không thay được file của nó trong %@.";
+"This copy of ClaudeHop (%@) was not installed from a release package, so it can't update itself." = "Bản ClaudeHop này (%@) không được cài từ gói release nên không tự cập nhật được.";
+"Install ClaudeHop %@ now? [y/N]" = "Cài ClaudeHop %@ ngay bây giờ? [y/N]";
+"Downloading ClaudeHop %@…" = "Đang tải ClaudeHop %@…";
+"On macOS, update from the ClaudeHop menu: Check for Updates…" = "Trên macOS, hãy cập nhật từ menu ClaudeHop: Kiểm tra cập nhật…";
+"ClaudeHop %@ will be installed in a few seconds." = "ClaudeHop %@ sẽ được cài trong vài giây.";
+"Updated to ClaudeHop %@." = "Đã cập nhật lên ClaudeHop %@.";
+"Open the release page?" = "Mở trang release?";
+"Install it now? ClaudeHop restarts when the update is done." = "Cài ngay bây giờ? ClaudeHop sẽ mở lại khi cập nhật xong.";
 
 /* Cửa sổ quản lý tài khoản */
 "Manage Accounts…" = "Quản lý tài khoản…";
@@ -157,7 +167,8 @@
 "Show or change what <account> syncs from the master" = "Xem hoặc đổi những gì <account> đồng bộ từ master";
 "Sync now without switching (Claude quits while it runs)" = "Đồng bộ ngay mà không đổi tài khoản (Claude thoát trong lúc chạy)";
 "<account> is a name, a number from \"list\", or the start of the account UUID." = "<account> là tên, số thứ tự trong \"list\", hoặc phần đầu UUID của tài khoản.";
-"Machine-readable output (list, status, sync-options)" = "Xuất JSON cho máy đọc (list, status, sync-options)";
+"Machine-readable output (list, status, sync-options, update)" = "Xuất JSON cho máy đọc (list, status, sync-options, update)";
+"Check for a new ClaudeHop release and install it after you confirm; --check only checks" = "Kiểm tra bản ClaudeHop mới và cài sau khi bạn đồng ý; --check chỉ kiểm tra";
 "Don't open Claude Desktop afterwards" = "Không mở Claude Desktop sau khi xong";
 "Force quit Claude Desktop if it doesn't quit in time" = "Buộc thoát Claude Desktop nếu nó không thoát kịp";
 "Don't ask for confirmation" = "Không hỏi xác nhận";

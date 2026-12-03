@@ -210,6 +210,21 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(status, 0, io.errors.joined())
         XCTAssertTrue(store.profiles.isEmpty)
     }
+
+    // Tray hỏi mỗi giờ với --if-due: chưa tới lịch (mỗi ngày một lần) thì không gọi mạng.
+    @MainActor
+    func testUpdateIfDueSkipsUntilTheDailyCheck() async throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        var state = UpdateState()
+        state.record(.upToDate(CLI.version))
+        state.save(to: UpdateState.url(in: storeDir))
+        let io = Capture()
+        let status = await cli(store, FakeClaudeApp(), io).run(["update", "--check", "--if-due", "--json"])
+        XCTAssertEqual(status, 0, io.errors.joined())
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(io.output.joined().utf8)) as? [String: Any])
+        XCTAssertEqual(json["status"] as? String, "not-due")
+        XCTAssertEqual(json["current"] as? String, BuildInfo.version)
+    }
 }
 
 final class EnvironmentLocalizationTests: XCTestCase {

@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         // Tự kiểm tra cập nhật: lúc mở app và mỗi giờ một lần; việc có hỏi GitHub hay không do
-        // UpdateCheck.shouldAutoCheck quyết (mỗi ngày một lần, lỗi thì thử lại sau 6 giờ).
+        // SoftwareUpdate.shouldAutoCheck quyết (mỗi ngày một lần, lỗi thì thử lại sau 6 giờ).
         maybeAutoCheckForUpdates()
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.maybeAutoCheckForUpdates() }
@@ -359,7 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func maybeAutoCheckForUpdates() {
         guard UpdatePreferences.autoCheck, UpdateCheck.repository != nil, !isUpdating else { return }
         let now = Date().timeIntervalSince1970
-        guard UpdateCheck.shouldAutoCheck(now: now, lastSuccessAt: UpdatePreferences.lastSuccessAt,
+        guard SoftwareUpdate.shouldAutoCheck(now: now, lastSuccessAt: UpdatePreferences.lastSuccessAt,
                                           lastAttemptAt: UpdatePreferences.lastAttemptAt) else { return }
         UpdatePreferences.lastAttemptAt = now
         Task { @MainActor in
@@ -421,7 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func presentUpdate(_ release: UpdateCheck.Release) {
-        let canInstall = UpdateCheck.publicKey != nil && release.zipURL != nil && release.signatureURL != nil
+        let canInstall = UpdateCheck.publicKey != nil && release.hasSignedPackage
         let alert = NSAlert()
         alert.messageText = String(format: L("ClaudeHop %@ is available"), release.version)
         var info = String(format: L("You have version %@."), UpdateCheck.currentVersion())

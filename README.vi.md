@@ -14,7 +14,7 @@ Hỗ trợ **macOS** (app trên thanh menu), **Linux** và **Windows** (CLI `cla
 - **Đồng bộ theo tài khoản master**: các tài khoản khác dùng chung session Claude Code / Cowork, section sidebar và cài đặt Claude (chế độ quyền, auto mode, editor ưa thích…) với master. Mỗi tài khoản chọn riêng mục nào được đồng bộ.
 - **An toàn dữ liệu**: dữ liệu bị thay thế khi đồng bộ được sao lưu trước, và việc xoá session được tôn trọng.
 - **Giao diện tiếng Anh và tiếng Việt**: mặc định theo ngôn ngữ hệ thống.
-- **Tự cập nhật** (macOS): bản cập nhật được kiểm chữ ký trước khi cài.
+- **Tự cập nhật** trên macOS, Linux và Windows từ bản phát hành do GitHub Actions build; bản cập nhật được kiểm chữ ký trước khi cài.
 
 ## Cài đặt
 
@@ -32,11 +32,20 @@ Lệnh này build app, cài vào `/Applications/ClaudeHop.app` rồi mở app.
 
 Anthropic chưa phát hành Claude Desktop cho Linux. ClaudeHop chạy với các bản đóng gói cộng đồng, ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian), vốn lưu dữ liệu tại `~/.config/Claude`.
 
-Cài vào `~/.local`, không cần sudo. Build cần [Swift](https://www.swift.org/install/linux/):
+Tải `ClaudeHop-<version>-linux-x86_64.tar.gz` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases), rồi:
+
+```bash
+tar -xzf ClaudeHop-*-linux-x86_64.tar.gz
+./ClaudeHop-*-linux-x86_64/install.sh --autostart
+```
+
+Hoặc build từ mã nguồn (cần [Swift](https://www.swift.org/install/linux/)):
 
 ```bash
 ./scripts/install-linux.sh --autostart
 ```
+
+Cả hai cách đều cài vào `~/.local`, không cần sudo.
 
 Icon trên khay cần GTK, AppIndicator, và một panel hiển thị được StatusNotifier. Trên Debian, Ubuntu hoặc Kali:
 
@@ -48,7 +57,7 @@ Gỡ cài đặt bằng `./scripts/install-linux.sh --uninstall`. Các tài kho�
 
 ### Windows
 
-Tải `ClaudeHop-windows-x64.zip` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases), giải nén, rồi chạy lệnh sau trong PowerShell ở thư mục đó:
+Tải `ClaudeHop-<version>-windows-x64.zip` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases), giải nén, rồi chạy lệnh sau trong PowerShell ở thư mục đó:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -LaunchAtLogin
@@ -77,6 +86,7 @@ claudehop switch "Công ty"         # đổi tài khoản (theo tên, số thứ
 claudehop save "Cá nhân"           # lưu tài khoản đang đăng nhập
 claudehop master "Cá nhân"         # chọn master
 claudehop sync-options "Công ty" --sidebar off
+claudehop update                   # cài bản mới (hỏi trước); --check chỉ kiểm tra
 claudehop help                     # toàn bộ lệnh và tuỳ chọn
 ```
 
@@ -105,15 +115,27 @@ Trên Windows, tray và lệnh `claudehop` dùng chung lựa chọn này (lưu t
 
 Đổi ngôn ngữ có hiệu lực ngay, không cần mở lại app.
 
-## Cập nhật (macOS)
+## Cập nhật
 
-ClaudeHop kiểm tra [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) mỗi ngày một lần. Khi có bản mới, app gửi thông báo và thêm mục **Update to x.y.z…** vào menu. App chỉ cài khi bạn đồng ý.
+Bản phát hành do GitHub Actions build từ tag version, không build trên máy ai cả. Mỗi bản có một gói cho từng nền tảng, gói nào cũng kèm chữ ký Ed25519 (`<gói>.sig`):
 
-Một bản cập nhật chỉ được cài khi qua đủ ba điều kiện:
+| Nền tảng | Gói |
+|---|---|
+| macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.zip` |
+| Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
+| Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 
-- chữ ký Ed25519 khớp với khoá công khai nhúng trong app;
-- bundle id và version hợp lệ;
-- `codesign --verify` cho thấy bundle còn nguyên vẹn.
+App trên thanh menu (macOS) và trên khay hệ thống (Linux, Windows) kiểm tra [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) mỗi ngày một lần; tắt bằng mục **Tự kiểm tra cập nhật**. Bạn cũng có thể chọn **Kiểm tra cập nhật…** hoặc chạy `claudehop update --check`. Khi có bản mới, ClaudeHop báo cho bạn và chỉ cài khi bạn đồng ý. `claudehop update` cũng hỏi trước khi cài; thêm `--yes` để bỏ qua câu hỏi.
+
+Một bản cập nhật chỉ được cài khi qua đủ các điều kiện:
+
+- chữ ký khớp với khoá công khai nhúng trong bản ClaudeHop bạn đang dùng;
+- đúng version đã báo và mới hơn bản đang chạy;
+- trên macOS: bundle id đúng của ClaudeHop và `codesign --verify` cho thấy bundle còn nguyên vẹn.
+
+Bản cập nhật thay cả thư mục cài: `ClaudeHop.app` trên macOS, `~/.local/lib/claudehop` trên Linux, `%LOCALAPPDATA%\Programs\ClaudeHop` trên Windows. Trên Windows, tray thoát, một script PowerShell nhỏ đổi thư mục khi file không còn bị giữ, rồi mở lại tray. Bản chạy từ mã nguồn (`.build/`) không tự cập nhật.
+
+ClaudeHop tải bản phát hành mà không đăng nhập GitHub, nên repository phải ở chế độ public thì mới cập nhật được.
 
 ## Cách hoạt động
 
@@ -178,13 +200,16 @@ swift build
 
 Việc thoát và mở Claude là phần riêng của từng nền tảng, triển khai qua protocol `ClaudeAppController`. Chuỗi hiển thị đi qua `L("<English>")`, bản dịch nằm trong `Resources/vi.lproj/Localizable.strings`.
 
-Phát hành một bản mới (cần `gh` đã đăng nhập):
+Phát hành một bản mới:
 
 ```bash
-./scripts/release.sh 1.2.0 notes.md
+./scripts/release.sh 1.2.0 notes.md   # đặt version, chạy test, commit và tạo tag v1.2.0
+git push origin HEAD v1.2.0           # chạy workflow phát hành
 ```
 
-Script chạy test, build, ký bản phát hành bằng khoá lưu trong login Keychain, rồi tạo GitHub Release. Hãy giữ khoá này cẩn thận: nếu mất khoá, các bản đã cài sẽ không nhận được cập nhật tự động nữa.
+`release.sh` không build và không push gì. Khi tag được push, `.github/workflows/release.yml` build ba gói, ký từng gói bằng secret `UPDATE_SIGNING_KEY` và tạo GitHub Release, lấy nội dung tag làm ghi chú phát hành. Chạy workflow bằng tay (**Actions ▸ Release ▸ Run workflow**) là chạy thử: build và ký, upload các gói thành artifact, không tạo release.
+
+Khoá ký chỉ tạo một lần bằng `scripts/update-signing-key.sh generate`: script ghi khoá công khai vào `Resources/UpdatePublicKey.txt` (được nhúng vào mọi gói) và in lệnh lưu khoá bí mật thành secret. Hãy giữ bản sao khoá bí mật cẩn thận: nếu mất khoá, các bản đã cài sẽ không xác thực được và không nhận được cập nhật nữa.
 
 ## Giấy phép
 

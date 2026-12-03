@@ -22,6 +22,10 @@ if (Test-Path $InstallDir) {
     Remove-Item -Recurse -Force $target
     Write-Output "Removed $target"
 }
+# Thư mục tạm của lần tự cập nhật dở dang (UpdateInstaller), nếu còn.
+foreach ($suffix in ".new", ".previous", ".unpack") {
+    Remove-Item -Recurse -Force ($InstallDir.TrimEnd("\") + $suffix) -ErrorAction SilentlyContinue
+}
 
 if ($RemoveData) {
     $data = Join-Path $env:APPDATA "ClaudeHop"
