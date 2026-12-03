@@ -15,6 +15,8 @@
 
 English · [Tiếng Việt](README.vi.md)
 
+<img src="docs/demo-switch-en.gif" width="720" alt="ClaudeHop demo: clicking Personal in the menu bar switches Claude Desktop from the Work account, and the same sessions are still there">
+
 </div>
 
 > [!NOTE]

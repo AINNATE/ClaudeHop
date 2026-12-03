@@ -4,6 +4,8 @@
 
 [English](README.md) · Tiếng Việt
 
+<p align="center"><img src="docs/demo-switch-vi.gif" width="720" alt="Demo ClaudeHop: bấm Cá nhân trên thanh menu, Claude Desktop chuyển từ tài khoản Công ty và các session vẫn còn nguyên"></p>
+
 Chuyển nhanh giữa nhiều tài khoản **Claude Desktop** chỉ bằng một cú bấm, vẫn giữ chung session, section sidebar và cài đặt giữa các tài khoản.
 
 Hỗ trợ **macOS** (app trên thanh menu), **Linux** và **Windows** (CLI `claudehop` + icon trên khay hệ thống).
