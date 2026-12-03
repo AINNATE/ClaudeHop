@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 // Đồng bộ session giữa các tài khoản theo một tài khoản "master".
 //
@@ -181,11 +184,29 @@ public enum SessionSync {
         if let date = modificationDate(source) {
             try? fm.setAttributes([.modificationDate: date], ofItemAtPath: temp.path)
         }
-        if rename(temp.path, destination.path) != 0 {
-            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        if let error = renameReplacing(temp, destination) {
             try? fm.removeItem(at: temp)
             throw error
         }
+    }
+
+    // rename() của POSIX thay file đích một cách nguyên tử; rename() của CRT trên Windows lại báo
+    // EEXIST khi đích đã có, nên dùng MoveFileExW(MOVEFILE_REPLACE_EXISTING).
+    private static func renameReplacing(_ source: URL, _ destination: URL) -> Error? {
+        #if os(Windows)
+        let from = Array(WindowsClaudeLayout.nativePath(source.path).utf16) + [0]
+        let to = Array(WindowsClaudeLayout.nativePath(destination.path).utf16) + [0]
+        let flags = DWORD(0x1 /* MOVEFILE_REPLACE_EXISTING */ | 0x8 /* MOVEFILE_WRITE_THROUGH */)
+        guard MoveFileExW(from, to, flags) else {
+            return NSError(domain: "ClaudeHop.Win32", code: Int(GetLastError()))
+        }
+        return nil
+        #else
+        guard rename(source.path, destination.path) == 0 else {
+            return NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        return nil
+        #endif
     }
 
     private static func keepCopy(of url: URL, in backup: URL) throws {

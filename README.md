@@ -83,7 +83,7 @@ This installs to `%LOCALAPPDATA%\Programs\ClaudeHop` and adds a Start Menu short
 
 To uninstall, run `.\uninstall.ps1` from the install folder. Your saved accounts are kept unless you add `-RemoveData`.
 
-To build from source, run `scripts\windows\build.ps1`.
+To build from source, run `powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1`.
 
 ## Usage
 
@@ -125,8 +125,10 @@ Add `--json` for machine-readable output. On macOS the command is installed as `
 
 Choose **Settings ▸ Language**:
 
-- **System Default** (default) uses your system language if it is supported, otherwise English. On Linux this follows `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`.
+- **System Default** (default) uses your system language if it is supported, otherwise English. On Linux this follows `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`. On Windows it follows your Windows display language.
 - **English** or **Tiếng Việt** fixes the UI to that language.
+
+On Windows the tray and the `claudehop` command share this choice (stored in `%LOCALAPPDATA%\ClaudeHop.plist`).
 
 ### Updates (macOS)
 
@@ -152,6 +154,8 @@ When you switch, ClaudeHop does the following, in order:
 3. Restores the target account's sign-in.
 4. Syncs with the master according to that account's options.
 5. Relaunches Claude.
+
+On Windows, closing Claude Desktop's window only hides it in the tray, so ClaudeHop asks it to close the way Windows does when you sign out. If Claude refuses, ClaudeHop asks before force-quitting it.
 
 How each kind of data is synced:
 
@@ -184,12 +188,15 @@ swift build
 
 The tests never touch your real Claude data.
 
+On Windows, run `scripts\windows\test.ps1`, then `smoke-test.ps1` (CLI) and `tray-test.ps1` (tray) with `powershell -ExecutionPolicy Bypass -File`. They use a fake Claude data folder and a fake Claude Desktop. Run the tray test from a signed-in desktop session, not over SSH: windows opened from SSH are never visible.
+
 | Path | Contents |
 |---|---|
 | `Sources/ClaudeHopCore/` | Platform-independent core (Foundation only): saved sign-ins, sync, account switching |
 | `Sources/ClaudeHopCLI/`, `Sources/ClaudeHopCommand/` | The `claudehop` command-line tool |
 | `Sources/ClaudeHop/` | macOS menu bar app |
-| `linux/`, `scripts/windows/` | Linux and Windows tray apps and installers |
+| `linux/` | Linux tray app and installer |
+| `Sources/ClaudeHopWindows/`, `Sources/ClaudeHopTray/`, `scripts/windows/` | Windows: quitting and launching Claude, the tray app, build, install and test scripts |
 | `Tests/` | Unit and integration tests |
 
 Quitting and launching Claude is platform-specific, behind the `ClaudeAppController` protocol. User-facing strings go through `L("<English text>")`. Translations live in `Resources/<lang>.lproj/Localizable.strings`, and a test fails when a translation is missing.

@@ -1,5 +1,8 @@
 import ClaudeHopCore
 import Foundation
+#if os(Windows)
+import ClaudeHopWindows
+#endif
 
 // Bộ điều khiển Claude Desktop của nền tảng đang chạy, cho CLI.
 @MainActor
@@ -8,8 +11,9 @@ public func makePlatformClaudeApp() -> ClaudeAppController {
     return LinuxClaudeApp()
     #elseif os(macOS)
     return MacCLIClaudeApp()
+    #elseif os(Windows)
+    return WindowsClaudeApp()
     #else
-    // Windows: WIN-1 thêm bộ điều khiển riêng; tạm thời coi như Claude không chạy và không mở được.
     return UnsupportedClaudeApp()
     #endif
 }

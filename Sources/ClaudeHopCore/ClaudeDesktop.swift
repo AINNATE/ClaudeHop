@@ -31,8 +31,17 @@ public enum ClaudeDesktop {
     // Thư mục dữ liệu mặc định của Claude Desktop theo nền tảng:
     // macOS ~/Library/Application Support/Claude, Windows %APPDATA%\Claude,
     // Linux ${XDG_CONFIG_HOME:-~/.config}/Claude (Electron dùng app name "Claude").
+    // Windows: bản cài MSIX ghi vào %LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude
+    // (xem WindowsClaudeLayout.dataDirectory).
     public static var defaultDataDirectory: URL {
-        PlatformPaths.applicationSupport.appendingPathComponent("Claude", isDirectory: true)
+        #if os(Windows)
+        return WindowsClaudeLayout.dataDirectory(
+            appData: PlatformPaths.applicationSupport,
+            localAppData: PlatformPaths.localAppData
+        )
+        #else
+        return PlatformPaths.applicationSupport.appendingPathComponent("Claude", isDirectory: true)
+        #endif
     }
 
     public static var configURL: URL { dataDirectory.appendingPathComponent("config.json") }
@@ -116,6 +125,16 @@ public enum PlatformPaths {
         return home.appendingPathComponent(".config", isDirectory: true)
         #endif
     }
+
+    #if os(Windows)
+    // %LOCALAPPDATA% (nơi cài Claude bản Squirrel và thư mục Packages của bản MSIX).
+    public static var localAppData: URL {
+        if let local = ProcessInfo.processInfo.environment["LOCALAPPDATA"], !local.isEmpty {
+            return URL(fileURLWithPath: local, isDirectory: true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("AppData/Local", isDirectory: true)
+    }
+    #endif
 
     // Biến môi trường trỏ thư mục dữ liệu của ClaudeHop sang chỗ khác (test, chạy thử).
     public static let claudeHopDataEnvironmentKey = "CLAUDEHOP_DATA_DIR"

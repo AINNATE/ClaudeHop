@@ -4,6 +4,7 @@ import PackageDescription
 // ClaudeHopCore: phần dùng chung, chỉ cần Foundation (macOS / Linux / Windows).
 // ClaudeHopCLI + ClaudeHopCommand: CLI `claudehop` dùng chung cho mọi nền tảng (lớp nền trên Linux/Windows).
 // ClaudeHop: app menu bar macOS (AppKit), chỉ khai báo khi build trên macOS.
+// ClaudeHopWindows + ClaudeHopTray: bản Windows, chỉ khai báo khi build trên Windows.
 //
 // CryptoKit chỉ có trên nền tảng Apple: trên Linux/Windows core dùng swift-crypto (`import Crypto`).
 // Dependency chỉ khai báo ngoài macOS để bản macOS không phải tải gói nào.
@@ -26,6 +27,12 @@ products.append(.executable(name: "claudehop-cli", targets: ["ClaudeHopCommand"]
 products.append(.executable(name: "claudehop", targets: ["ClaudeHopCommand"]))
 #endif
 
+// CLI trên Windows thoát/mở Claude qua WindowsClaudeApp (target ClaudeHopWindows, chỉ có trên Windows).
+var cliDependencies: [Target.Dependency] = ["ClaudeHopCore"]
+#if os(Windows)
+cliDependencies.append("ClaudeHopWindows")
+#endif
+
 var targets: [Target] = [
     .target(
         name: "ClaudeHopCore",
@@ -34,7 +41,7 @@ var targets: [Target] = [
     ),
     .target(
         name: "ClaudeHopCLI",
-        dependencies: ["ClaudeHopCore"],
+        dependencies: cliDependencies,
         path: "Sources/ClaudeHopCLI"
     ),
     .executableTarget(
@@ -48,6 +55,36 @@ var targets: [Target] = [
         path: "Tests/ClaudeHopCoreTests"
     ),
 ]
+
+// Windows: bộ điều khiển Claude Desktop (Win32) và app khay hệ thống ClaudeHopTray.exe.
+// Tray chạy subsystem Windows (không mở cửa sổ console); main.swift định nghĩa `main` nên điểm vào
+// là mainCRTStartup.
+#if os(Windows)
+products.append(.executable(name: "ClaudeHopTray", targets: ["ClaudeHopTray"]))
+targets += [
+    .target(
+        name: "ClaudeHopWindows",
+        dependencies: ["ClaudeHopCore"],
+        path: "Sources/ClaudeHopWindows",
+        linkerSettings: [.linkedLibrary("User32"), .linkedLibrary("Shell32")]
+    ),
+    .executableTarget(
+        name: "ClaudeHopTray",
+        dependencies: ["ClaudeHopCore", "ClaudeHopWindows"],
+        path: "Sources/ClaudeHopTray",
+        linkerSettings: [
+            .linkedLibrary("User32"), .linkedLibrary("Shell32"), .linkedLibrary("Gdi32"),
+            .linkedLibrary("Advapi32"), .linkedLibrary("Ole32"),
+            .unsafeFlags(["-Xlinker", "/SUBSYSTEM:WINDOWS", "-Xlinker", "/ENTRY:mainCRTStartup"]),
+        ]
+    ),
+    .testTarget(
+        name: "ClaudeHopWindowsTests",
+        dependencies: ["ClaudeHopCore", "ClaudeHopWindows"],
+        path: "Tests/ClaudeHopWindowsTests"
+    ),
+]
+#endif
 
 #if os(macOS)
 products.append(.executable(name: "ClaudeHop", targets: ["ClaudeHop"]))

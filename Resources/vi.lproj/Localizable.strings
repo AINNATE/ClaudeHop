@@ -90,6 +90,8 @@
 "The master is the source of every sync" = "Master là nguồn của mọi đồng bộ";
 "Sync from \"%@\"?" = "Đồng bộ theo \"%@\"?";
 "This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it in Manage Accounts. Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs." = "Tài khoản này thành master. Mỗi tài khoản đã lưu khác sẽ nhận session, section sidebar và cài đặt Claude theo các mục được đánh dấu cho nó trong Quản lý tài khoản. Session được chép qua lại mỗi lần đổi tài khoản, file bị thay thế được giữ trong thư mục dữ liệu của ClaudeHop. Claude Desktop sẽ thoát trong lúc chạy.";
+"Sessions: share Claude Code and Cowork sessions with the master. Sections: sidebar sections. Settings: permission modes, auto mode, preferred editor, dismissed tips and other Claude preferences. Changes apply from the next account switch. Use ↑ and ↓ to reorder the menu." = "Session: dùng chung session Claude Code và Cowork với master. Section: các section trên sidebar. Cài đặt: chế độ quyền, auto mode, editor ưa thích, các gợi ý đã tắt và tuỳ chọn khác của Claude. Thay đổi có hiệu lực từ lần đổi tài khoản kế tiếp. Dùng ↑ và ↓ để đổi thứ tự trên menu.";
+"Couldn't change the Windows startup setting (error %d)." = "Không đổi được cài đặt khởi động cùng Windows (lỗi %d).";
 
 /* CLI claudehop và tray Linux (LNX-1). */
 "Run \"claudehop help\" to see every command." = "Chạy \"claudehop help\" để xem mọi lệnh.";

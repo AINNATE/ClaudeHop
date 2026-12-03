@@ -58,7 +58,7 @@ Lệnh này cài vào `%LOCALAPPDATA%\Programs\ClaudeHop` và tạo shortcut tro
 
 Gỡ cài đặt bằng `.\uninstall.ps1` trong thư mục cài. Tài khoản đã lưu vẫn được giữ, trừ khi bạn thêm `-RemoveData`.
 
-Build từ mã nguồn: chạy `scripts\windows\build.ps1`.
+Build từ mã nguồn: chạy `powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1`.
 
 ## Bắt đầu sử dụng
 
@@ -98,8 +98,10 @@ Ví dụ: một tài khoản đồng bộ cả ba mục, còn tài khoản khác
 
 Chọn trong **Settings ▸ Language**:
 
-- **System Default** (mặc định): dùng ngôn ngữ hệ thống nếu ClaudeHop hỗ trợ ngôn ngữ đó, nếu không thì dùng tiếng Anh. Trên Linux, ngôn ngữ hệ thống lấy theo `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` hoặc `LANG`.
+- **System Default** (mặc định): dùng ngôn ngữ hệ thống nếu ClaudeHop hỗ trợ ngôn ngữ đó, nếu không thì dùng tiếng Anh. Trên Linux, ngôn ngữ hệ thống lấy theo `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` hoặc `LANG`. Trên Windows, theo ngôn ngữ hiển thị của Windows.
 - **English** hoặc **Tiếng Việt**: dùng cố định ngôn ngữ đó.
+
+Trên Windows, tray và lệnh `claudehop` dùng chung lựa chọn này (lưu trong `%LOCALAPPDATA%\ClaudeHop.plist`).
 
 Đổi ngôn ngữ có hiệu lực ngay, không cần mở lại app.
 
@@ -129,6 +131,8 @@ Khi đổi tài khoản, ClaudeHop làm theo thứ tự:
 3. Nạp đăng nhập của tài khoản đích.
 4. Đồng bộ với master theo các mục đã chọn.
 5. Mở lại Claude.
+
+Trên Windows, đóng cửa sổ Claude Desktop chỉ ẩn nó xuống khay hệ thống, nên ClaudeHop đóng Claude như khi Windows đăng xuất. Nếu Claude không chịu đóng, ClaudeHop hỏi trước khi buộc thoát.
 
 Cách đồng bộ từng mục:
 
@@ -168,7 +172,8 @@ swift build
 | `Sources/ClaudeHopCore/` | Logic dùng chung, chỉ cần Foundation: snapshot đăng nhập, đồng bộ, đổi tài khoản |
 | `Sources/ClaudeHopCLI/`, `Sources/ClaudeHopCommand/` | CLI `claudehop` |
 | `Sources/ClaudeHop/` | App menu bar macOS |
-| `linux/`, `scripts/windows/` | Tray và script cài đặt cho Linux và Windows |
+| `linux/` | Tray và script cài đặt cho Linux |
+| `Sources/ClaudeHopWindows/`, `Sources/ClaudeHopTray/`, `scripts/windows/` | Windows: thoát / mở Claude, tray, script build, cài đặt và test |
 | `Tests/` | Unit test và test tích hợp |
 
 Việc thoát và mở Claude là phần riêng của từng nền tảng, triển khai qua protocol `ClaudeAppController`. Chuỗi hiển thị đi qua `L("<English>")`, bản dịch nằm trong `Resources/vi.lproj/Localizable.strings`.
