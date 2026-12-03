@@ -24,6 +24,8 @@ final class TrayApp: WindowHandler {
         case quit
     }
     private static let profileBase = 1000
+    // Settings ▸ Language: languageBase + vị trí trong LanguagePreference.allCases.
+    private static let languageBase = 200
 
     let store: ProfileStore
     let switcher: AccountSwitcher
@@ -175,6 +177,10 @@ final class TrayApp: WindowHandler {
         appendSeparator(menu)
 
         if let settings = CreatePopupMenu() {
+            if let languages = languageMenu() {
+                _ = AppendMenuW(settings, Win32.MF_POPUP, UINT_PTR(UInt(bitPattern: Int(bitPattern: languages))), wide(L("Language")))
+                appendSeparator(settings)
+            }
             append(settings, L("Launch at Login"), id: Command.launchAtLogin.rawValue,
                    flags: LaunchAtLogin.isEnabled ? Win32.MF_CHECKED : 0)
             append(settings, L("Show Data Folder"), id: Command.showDataFolder.rawValue)
@@ -189,6 +195,23 @@ final class TrayApp: WindowHandler {
         _ = SetForegroundWindow(hwnd)
         _ = TrackPopupMenu(menu, Win32.TPM_RIGHTBUTTON | Win32.TPM_BOTTOMALIGN, point.x, point.y, 0, hwnd, nil)
         _ = PostMessageW(hwnd, Win32.WM_NULL, 0, 0)
+    }
+
+    // "System Default" theo ngôn ngữ hiển thị của Windows; tên các ngôn ngữ ghi bằng chính ngôn ngữ đó
+    // (không dịch), như bản macOS. Mục đang chọn có dấu chọn.
+    private func languageMenu() -> HMENU? {
+        guard let menu = CreatePopupMenu() else { return nil }
+        let current = Localization.shared.preference
+        for (index, preference) in LanguagePreference.allCases.enumerated() {
+            let title: String
+            switch preference {
+            case .system: title = L("System Default")
+            case .fixed(let language): title = language.nativeName
+            }
+            append(menu, title, id: Self.languageBase + index, flags: preference == current ? Win32.MF_CHECKED : 0)
+            if preference == .system { appendSeparator(menu) }
+        }
+        return menu
     }
 
     private func append(_ menu: HMENU, _ title: String, id: Int = 0, flags: UINT = 0) {
@@ -212,6 +235,11 @@ final class TrayApp: WindowHandler {
             run { try await self.switcher.switchTo(profile) }
             return
         }
+        let languages = LanguagePreference.allCases
+        if (Self.languageBase..<Self.languageBase + languages.count).contains(id) {
+            chooseLanguage(languages[id - Self.languageBase])
+            return
+        }
         switch Command(rawValue: id) {
         case .saveCurrent: saveCurrent()
         case .addAccount: addAccount()
@@ -229,6 +257,17 @@ final class TrayApp: WindowHandler {
         case nil:
             break
         }
+    }
+
+    // Có hiệu lực ngay: menu dựng lại mỗi lần mở; tooltip và cửa sổ Manage Accounts (nếu đang mở)
+    // vẽ lại chữ ở đây.
+    private func chooseLanguage(_ preference: LanguagePreference) {
+        Localization.shared.preference = preference
+        // Ghi ngay ra %LOCALAPPDATA%\ClaudeHop.plist (corelibs không tự ghi) để CLI và lần mở sau thấy.
+        _ = Localization.sharedDefaults.synchronize()
+        WindowsLog.write("tray: language \(preference.rawValue) -> \(Localization.shared.language.rawValue)")
+        updateIcon()
+        accountsWindow?.reload()
     }
 
     private func saveCurrent() {

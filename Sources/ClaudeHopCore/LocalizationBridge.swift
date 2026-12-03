@@ -10,13 +10,10 @@ public func localizedString(_ key: String) -> String {
     L(key)
 }
 
-// Trên Linux/Windows, Foundation (swift-corelibs) tìm thấy <lang>.lproj cạnh binary nhưng không lấy
-// ngôn ngữ từ LANG/LANGUAGE (Locale.preferredLanguages luôn là "en"), nên NSLocalizedString luôn trả
-// bản tiếng Anh. Ở đây tự chọn ngôn ngữ theo biến môi trường kiểu POSIX rồi đọc bảng dịch đó.
-// Lưu ý: Bundle.developmentLocalization làm crash corelibs Foundation, đừng gọi.
+// Ngôn ngữ hệ thống trên Linux/Windows cho Localization.systemLanguages(): swift-corelibs Foundation
+// không lấy ngôn ngữ từ LANG/LANGUAGE (Locale.preferredLanguages luôn là "en"), nên tự đọc biến môi
+// trường kiểu POSIX, và trên Windows thêm ngôn ngữ hiển thị của người dùng.
 public enum EnvironmentLocalization {
-    public static let table: [String: String] = load(languages: preferredLanguages() + systemLanguages())
-
     // Ngôn ngữ giao diện của hệ điều hành khi không có biến môi trường kiểu POSIX. Windows không đặt
     // LANG: dùng ngôn ngữ hiển thị của người dùng (GetUserDefaultUILanguage → "vi-VN" → "vi").
     public static func systemLanguages() -> [String] {
@@ -51,18 +48,5 @@ public enum EnvironmentLocalization {
             guard !base.isEmpty, base != "c", base != "posix" else { return nil }
             return seen.insert(base).inserted ? base : nil
         }
-    }
-
-    static func load(languages: [String], bundle: Bundle = .main) -> [String: String] {
-        for language in languages {
-            // Tiếng Anh là ngôn ngữ của key: không cần bảng.
-            if language == "en" { return [:] }
-            guard let path = bundle.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language),
-                  let data = FileManager.default.contents(atPath: path),
-                  let table = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: String]
-            else { continue }
-            return table
-        }
-        return [:]
     }
 }

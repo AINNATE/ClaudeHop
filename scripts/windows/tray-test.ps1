@@ -9,6 +9,8 @@
 # exe ở .build\out\Products\..., không còn .build\debug).
 param([string]$BinDir = "")
 $ErrorActionPreference = "Stop"
+# claudehop in UTF-8: đọc đúng chữ tiếng Việt từ stdout.
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 Set-Location (Resolve-Path "$PSScriptRoot\..\..")
 $root = (Get-Location).Path
 if (-not $BinDir) { $BinDir = (swift build --show-bin-path | Select-Object -Last 1).Trim() }
@@ -56,6 +58,7 @@ Add-Type -Namespace ClaudeHopTest -Name User32 -MemberDefinition @'
 [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
 [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr menu);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hwnd, System.Text.StringBuilder text, int max);
 '@
 $U = [ClaudeHopTest.User32]
 # Tìm cửa sổ theo tên lớp. Tiêu đề truyền con trỏ null: PowerShell đổi $null thành "" khi tham số là string,
@@ -81,6 +84,9 @@ function Sign-In([string]$account) {
 function Count([string]$prefix) { @(Get-Content $env:FAKE_CLAUDE_LOG -ErrorAction SilentlyContinue | Where-Object { $_.StartsWith($prefix) }).Count }
 function FakeRunning { @(Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" | Where-Object { $_.ExecutablePath -eq $fakeExe }).Count -gt 0 }
 function Profiles { Get-Content (Join-Path $hopData "profiles.json") -Raw | ConvertFrom-Json }
+function Title([IntPtr]$hwnd) { $b = New-Object Text.StringBuilder 256; [void]$U::GetWindowTextW($hwnd, $b, 256); $b.ToString() }
+function AccountsTitle { $w = FindClass "ClaudeHopAccountsWindow"; if ($w -eq [IntPtr]::Zero) { "" } else { Title $w } }
+function Start-Tray { $p = Start-Process $trayExe -PassThru; [void](WaitFor { (FindClass "ClaudeHopTrayWindow") -ne [IntPtr]::Zero }); $p }
 function Children([IntPtr]$parent) {
     $n = 0; $h = [IntPtr]::Zero
     while (($h = $U::FindWindowExW($parent, $h, [IntPtr]::Zero, [IntPtr]::Zero)) -ne [IntPtr]::Zero) { $n++ }
@@ -92,6 +98,12 @@ $WM_CANCELMODE = 0x001F
 $MN_GETHMENU = 0x01E1
 $trayCallback = 0x8001   # WM_APP + 1
 $WM_RBUTTONUP = 0x0205
+# Settings ▸ Language: 200 + vị trí trong LanguagePreference.allCases (System Default, English, Tiếng Việt).
+$LANG_SYSTEM = 200; $LANG_EN = 201; $LANG_VI = 202
+$viManage = "Qu" + [char]0x1EA3 + "n l" + [char]0x00FD + " t" + [char]0x00E0 + "i kho" + [char]0x1EA3 + "n"   # "Quản lý tài khoản"
+# Lựa chọn ngôn ngữ dùng chung của tray và CLI (UserDefaults suite "ClaudeHop"): lưu lại để trả về sau test.
+$prefsFile = Join-Path $env:LOCALAPPDATA "ClaudeHop.plist"
+$prefsBefore = if (Test-Path $prefsFile) { [IO.File]::ReadAllBytes($prefsFile) } else { $null }
 $A = "aaaaaaaa-1111-4111-8111-111111111111"
 $B = "bbbbbbbb-2222-4222-8222-222222222222"
 $tray = $null
@@ -141,6 +153,14 @@ try {
         WaitFor { $work = (Profiles) | Where-Object { $_.name -eq "Work" }; $work.sync -and $work.sync.sessions -eq $false } 5
     }
 
+    # Ngôn ngữ: đổi có hiệu lực ngay trên cửa sổ đang mở.
+    Check "System Default on an English Windows shows English" { (AccountsTitle) -eq "Manage Accounts" }
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]$LANG_VI, [IntPtr]::Zero)
+    Check "Vietnamese applies at once to Manage Accounts" { WaitFor { (AccountsTitle) -eq $viManage } 5 }
+    Check "the CLI follows the language chosen in the tray" { (Hop switch nobody) -match ("Kh" + [char]0x00F4 + "ng c" + [char]0x00F3) }
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]$LANG_EN, [IntPtr]::Zero)
+    Check "English applies at once" { WaitFor { (AccountsTitle) -eq "Manage Accounts" } 5 }
+
     # Đổi sang Personal (mục tài khoản đầu: id 1000).
     $quitBefore = Count "quit"
     $launchBefore = Count "launch"
@@ -156,6 +176,29 @@ try {
     Check "Quit ClaudeHop exits the tray" { $tray.WaitForExit(10000) }
     Check "tray did not crash (exit code $($tray.ExitCode))" { $tray.ExitCode -eq 0 }
 
+    # Lựa chọn ngôn ngữ còn sau khi mở lại tray; System Default theo ngôn ngữ hệ thống (ở đây giả bằng LANG).
+    $tray = Start-Tray
+    $trayWindow = FindClass "ClaudeHopTrayWindow"
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]$LANG_VI, [IntPtr]::Zero)
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]106, [IntPtr]::Zero)
+    [void]$tray.WaitForExit(10000)
+    $tray = Start-Tray
+    $trayWindow = FindClass "ClaudeHopTrayWindow"
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]102, [IntPtr]::Zero)
+    Check "Vietnamese is kept after restarting the tray" { WaitFor { (AccountsTitle) -eq $viManage } 5 }
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]$LANG_SYSTEM, [IntPtr]::Zero)
+    Check "back to System Default (English Windows)" { WaitFor { (AccountsTitle) -eq "Manage Accounts" } 5 }
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]106, [IntPtr]::Zero)
+    Check "tray exits again" { $tray.WaitForExit(10000) }
+    $env:LANG = "vi_VN.UTF-8"
+    $tray = Start-Tray
+    $trayWindow = FindClass "ClaudeHopTrayWindow"
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]102, [IntPtr]::Zero)
+    Check "System Default follows a Vietnamese system language" { WaitFor { (AccountsTitle) -eq $viManage } 5 }
+    [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]106, [IntPtr]::Zero)
+    [void]$tray.WaitForExit(10000)
+    Remove-Item Env:LANG
+
     Write-Output "windows-tray-test: $($script:pass) checks passed"
 } catch {
     Write-Output "--- claudehop.log"
@@ -165,6 +208,9 @@ try {
     throw
 } finally {
     if ($tray -and -not $tray.HasExited) { Stop-Process -Id $tray.Id -Force -ErrorAction SilentlyContinue }
+    # Trả lựa chọn ngôn ngữ của máy về như trước khi chạy test.
+    if ($null -ne $prefsBefore) { [IO.File]::WriteAllBytes($prefsFile, $prefsBefore) }
+    else { Remove-Item -Force $prefsFile -ErrorAction SilentlyContinue }
     Get-CimInstance Win32_Process -Filter "Name = 'claude.exe'" |
         Where-Object { $_.ExecutablePath -eq $fakeExe } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

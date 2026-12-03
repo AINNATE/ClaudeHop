@@ -68,7 +68,19 @@ public enum LanguagePreference: Equatable, Sendable {
 // `object:` khi object là NSObject, nên observer đăng ký với `object: Localization.shared` sẽ không
 // nhận được thông báo nếu đây là class Swift thuần.
 public final class Localization: NSObject, @unchecked Sendable {
-    public static let shared = Localization()
+    public static let shared = Localization(defaults: sharedDefaults)
+
+    // Nơi lưu lựa chọn ngôn ngữ. Trên Windows, UserDefaults.standard của swift-corelibs là một file
+    // riêng cho từng exe (%LOCALAPPDATA%\<tên exe>.plist), nên tray và CLI dùng chung suite "ClaudeHop"
+    // (%LOCALAPPDATA%\ClaudeHop.plist) để CLI theo lựa chọn trong tray. Ở đó không tự ghi ra đĩa khi
+    // thoát: bên đổi lựa chọn phải gọi synchronize().
+    public static let sharedDefaults: UserDefaults = {
+        #if os(Windows)
+        return UserDefaults(suiteName: "ClaudeHop") ?? .standard
+        #else
+        return .standard
+        #endif
+    }()
 
     // Gửi sau khi đổi lựa chọn ngôn ngữ để giao diện đang mở vẽ lại chữ (object là Localization vừa đổi).
     public static let languageDidChangeNotification = Notification.Name("ClaudeHopLanguageDidChange")

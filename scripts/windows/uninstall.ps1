@@ -26,6 +26,8 @@ if (Test-Path $InstallDir) {
 if ($RemoveData) {
     $data = Join-Path $env:APPDATA "ClaudeHop"
     Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
+    # Lựa chọn ngôn ngữ (UserDefaults suite "ClaudeHop").
+    Remove-Item -Force (Join-Path $env:LOCALAPPDATA "ClaudeHop.plist") -ErrorAction SilentlyContinue
     Write-Output "Removed $data"
 } else {
     Write-Output "Kept saved accounts in $(Join-Path $env:APPDATA 'ClaudeHop') (use -RemoveData to delete them)."

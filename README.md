@@ -70,7 +70,7 @@ Giao diện có tiếng Anh và tiếng Việt. Chọn trong **Settings ▸ Lang
   - Windows: ngôn ngữ hiển thị của người dùng trong Windows (sau các biến môi trường trên nếu có đặt).
 - **English** / **Tiếng Việt**: dùng cố định ngôn ngữ đó, bất kể ngôn ngữ hệ thống.
 
-Đổi lựa chọn có hiệu lực ngay, không cần mở lại app. Lựa chọn lưu riêng từng máy (key `appLanguage` trong UserDefaults: `system`, `en` hoặc `vi`); ai đã chọn English/Tiếng Việt ở bản trước thì giữ nguyên lựa chọn đó. Bản Linux và Windows (CLI, tray) chưa có chỗ chọn ngôn ngữ nên luôn theo hệ thống.
+Đổi lựa chọn có hiệu lực ngay, không cần mở lại app. Lựa chọn lưu riêng từng máy (key `appLanguage` trong UserDefaults: `system`, `en` hoặc `vi`); ai đã chọn English/Tiếng Việt ở bản trước thì giữ nguyên lựa chọn đó. Trên Windows, tray có cùng menu Settings ▸ Language; lựa chọn lưu ở `%LOCALAPPDATA%\ClaudeHop.plist` và CLI `claudehop` cũng theo lựa chọn đó. Bản Linux (CLI, tray) chưa có chỗ chọn ngôn ngữ nên luôn theo hệ thống.
 
 Chuỗi hiển thị đi qua `L("<bản tiếng Anh>")`; bản dịch nằm trong `Resources/vi.lproj/Localizable.strings` (key là bản tiếng Anh). Test `LocalizationTests` báo lỗi nếu một `L("…")` chưa có bản tiếng Việt, file dịch có key thừa, hoặc bản dịch làm sai placeholder (`%@`, `%d`).
 
@@ -163,7 +163,7 @@ Chi tiết riêng của Linux:
 
 ## Windows
 
-Bản Windows gồm `ClaudeHopTray.exe`: icon trên khay hệ thống (góc phải thanh taskbar), dùng chung toàn bộ logic với bản macOS (`ClaudeHopCore`). Bấm vào icon để mở menu: danh sách tài khoản (bấm để đổi), **Save Current Account…** / **Rename Current Account…**, **Add Account…**, **Manage Accounts…** (master + ô Sessions / Sections / Settings cho từng tài khoản, đổi tên, xoá, ↑ ↓ để đổi thứ tự), **Settings** (**Launch at Login**, **Show Data Folder**), **About**, **Quit**.
+Bản Windows gồm `ClaudeHopTray.exe`: icon trên khay hệ thống (góc phải thanh taskbar), dùng chung toàn bộ logic với bản macOS (`ClaudeHopCore`). Bấm vào icon để mở menu: danh sách tài khoản (bấm để đổi), **Save Current Account…** / **Rename Current Account…**, **Add Account…**, **Manage Accounts…** (master + ô Sessions / Sections / Settings cho từng tài khoản, đổi tên, xoá, ↑ ↓ để đổi thứ tự), **Settings** (**Language** ▸ System Default / English / Tiếng Việt, **Launch at Login**, **Show Data Folder**), **About**, **Quit**.
 
 Đường dẫn trên Windows:
 
@@ -200,7 +200,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\windows\test.ps1 -Integration
 powershell -ExecutionPolicy Bypass -File .\scripts\windows\build.ps1               # build release + build\windows\ClaudeHop-windows-x64.zip
 ```
 
-Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. CLI và tray đọc bản dịch ở `vi.lproj` cạnh exe và hiện tiếng Việt khi ngôn ngữ hiển thị của Windows là tiếng Việt; icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.
+Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. CLI và tray đọc bản dịch ở `vi.lproj` cạnh exe. Mặc định (System Default) theo ngôn ngữ hiển thị của Windows, không hỗ trợ thì tiếng Anh; chọn riêng trong tray ở Settings ▸ Language (CLI dùng cùng lựa chọn); icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.
 
 ## Phát triển
 
