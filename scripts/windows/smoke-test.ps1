@@ -103,7 +103,7 @@ try {
     if ($Force) {
         Check "save force quit and reopened Claude" { (Count "launch") -ge 2 -and (Running) }
     } else {
-        Check "save quit Claude gracefully (WM_CLOSE) and reopened it" { (Count "quit") -eq 1 -and (Count "launch") -ge 2 }
+        Check "save quit Claude gracefully and reopened it" { (Count "quit") -eq 1 -and (Count "launch") -ge 2 }
     }
     Check "reopened Claude uses the fake data folder" { (Get-Content $env:FAKE_CLAUDE_LOG -Raw).Contains("--user-data-dir=$claudeData") }
     Check "first saved account is the master" { (HopOutput list) -match "Personal \(master\)" }

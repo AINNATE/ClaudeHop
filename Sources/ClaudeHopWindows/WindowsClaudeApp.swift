@@ -54,26 +54,39 @@ public final class WindowsClaudeApp: ClaudeAppController {
 
     public var isRunning: Bool { !processes().isEmpty }
 
-    // Như bấm nút đóng: gửi WM_CLOSE tới cửa sổ đang hiện của process chính. Nếu Claude chỉ ẩn xuống
-    // khay hệ thống mà không thoát (không còn cửa sổ nào hiện quá vài giây) thì báo quitTimedOut sớm
-    // để người dùng chọn buộc thoát, thay vì chờ hết hạn.
+    // Thoát nhẹ nhàng như khi Windows đăng xuất hay trình cài đặt cập nhật app (Restart Manager): hỏi
+    // WM_QUERYENDSESSION rồi báo WM_ENDSESSION (ENDSESSION_CLOSEAPP) tới mọi cửa sổ top-level, kể cả cửa
+    // sổ ẩn, của các process Claude. Claude Desktop (Electron) lưu dữ liệu và thoát hẳn trong khoảng một
+    // giây; còn WM_CLOSE (nút đóng) thì nó chỉ ẩn xuống khay hệ thống (đã thử trên bản 18.19841.1).
+    //
+    // Không thoát được thì gửi thêm WM_CLOSE tới cửa sổ đang hiện của process chính (app khác kiểu
+    // Electron, Claude giả trong scripts/windows). Nếu chỉ còn chạy ẩn quá vài giây thì báo quitTimedOut
+    // sớm để người dùng chọn buộc thoát, thay vì chờ hết hạn.
     public func quit(timeout: TimeInterval) async throws {
         let running = processes()
         guard !running.isEmpty else { return }
-        let mains = running.filter(\.isMain)
-        let pids = Set((mains.isEmpty ? running : mains).map(\.pid))
+        let deadline = Date().addingTimeInterval(timeout)
+
+        let windows = Self.topLevelWindows(of: Set(running.map(\.pid))).map { UInt(bitPattern: $0) }
+        let accepted = await Task.detached { Self.endSession(windows: windows) }.value
+        log("quit: end session sent to \(windows.count) window(s), \(accepted ? "accepted" : "refused")")
+        if accepted {
+            let endSessionDeadline = min(deadline, Date().addingTimeInterval(10))
+            while Date() < endSessionDeadline {
+                if processes().isEmpty { return try await settleAfterExit() }
+                try await Task.sleep(nanoseconds: 250_000_000)
+            }
+        }
+
+        let mains = processes().filter(\.isMain)
+        let pids = Set((mains.isEmpty ? processes() : mains).map(\.pid))
         let closed = Self.postClose(toWindowsOf: pids)
         log("quit: WM_CLOSE sent to \(closed) window(s) of pid(s) \(pids.sorted())")
 
         let start = Date()
-        let deadline = start.addingTimeInterval(timeout)
         var hiddenSince: Date? = closed == 0 ? start : nil
         while Date() < deadline {
-            if processes().isEmpty {
-                // Cho các helper process kịp nhả file (SQLite, leveldb) sau khi app chính thoát.
-                try await Task.sleep(nanoseconds: 1_500_000_000)
-                return
-            }
+            if processes().isEmpty { return try await settleAfterExit() }
             if Self.visibleWindowCount(of: pids) == 0 {
                 let since = hiddenSince ?? Date()
                 hiddenSince = since
@@ -87,6 +100,11 @@ public final class WindowsClaudeApp: ClaudeAppController {
             try await Task.sleep(nanoseconds: 250_000_000)
         }
         throw ClaudeDesktopError.quitTimedOut
+    }
+
+    // Cho các helper process kịp nhả file (SQLite, leveldb) sau khi app chính thoát.
+    private func settleAfterExit() async throws {
+        try await Task.sleep(nanoseconds: 1_500_000_000)
     }
 
     public func forceQuit() async throws {
@@ -238,6 +256,26 @@ public final class WindowsClaudeApp: ClaudeAppController {
 
     static func visibleWindowCount(of pids: Set<DWORD>) -> Int {
         topLevelWindows(of: pids).filter { IsWindowVisible($0) }.count
+    }
+
+    // Hỏi từng cửa sổ có cho kết thúc phiên không (WM_QUERYENDSESSION, bỏ qua cửa sổ treo), rồi báo
+    // WM_ENDSESSION: TRUE nếu không cửa sổ nào từ chối, FALSE (huỷ) nếu có. Cửa sổ truyền dưới dạng số
+    // (bit pattern của HWND) để chạy ngoài main actor: SendMessageTimeoutW chờ cửa sổ trả lời.
+    nonisolated static func endSession(windows: [UInt]) -> Bool {
+        let handles = windows.compactMap { HWND(bitPattern: $0) }
+        guard !handles.isEmpty else { return false }
+        let closeApp: LPARAM = 0x1 // ENDSESSION_CLOSEAPP
+        var refused = false
+        for window in handles {
+            var answer: DWORD_PTR = 0
+            let sent = SendMessageTimeoutW(window, 0x0011 /* WM_QUERYENDSESSION */, 0, closeApp,
+                                           0x0002 /* SMTO_ABORTIFHUNG */, 3000, &answer)
+            if sent != 0, answer == 0 { refused = true }
+        }
+        for window in handles {
+            _ = PostMessageW(window, 0x0016 /* WM_ENDSESSION */, refused ? 0 : 1, closeApp)
+        }
+        return !refused
     }
 
     @discardableResult

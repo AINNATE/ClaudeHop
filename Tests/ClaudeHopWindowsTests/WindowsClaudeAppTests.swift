@@ -65,11 +65,13 @@ final class WindowsClaudeAppTests: XCTestCase {
         // Đợi cửa sổ chính hiện ra rồi mới thử thoát nhẹ nhàng.
         try await Task.sleep(nanoseconds: 8_000_000_000)
 
+        // Claude Desktop chỉ ẩn xuống khay khi nhận WM_CLOSE; quit() phải đóng hẳn được nó (end session).
+        let start = Date()
         do {
             try await app.quit(timeout: 20)
-            print("quit: Claude exited after WM_CLOSE")
+            print("quit: Claude exited gracefully after \(Int(Date().timeIntervalSince(start)))s")
         } catch ClaudeDesktopError.quitTimedOut {
-            print("quit: Claude kept running after WM_CLOSE, force quitting")
+            XCTFail("Claude kept running after a graceful quit")
             try await app.forceQuit()
         }
         XCTAssertFalse(app.isRunning)

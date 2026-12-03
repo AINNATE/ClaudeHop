@@ -160,7 +160,7 @@ Bản Windows gồm `ClaudeHopTray.exe`: icon trên khay hệ thống (góc ph�
 | Dữ liệu ClaudeHop | `%APPDATA%\ClaudeHop` (snapshot đăng nhập, `profiles.json`, backup, nhật ký `claudehop.log`) |
 | Chương trình | `%LOCALAPPDATA%\Programs\ClaudeHop` |
 
-Thoát Claude: ClaudeHop gửi `WM_CLOSE` tới cửa sổ của process chính (như bấm nút đóng). Nếu Claude chỉ ẩn xuống khay hệ thống mà không thoát, ClaudeHop hỏi có buộc thoát không (`TerminateProcess`) trước khi đổi tài khoản. Chỉ process `claude.exe` nằm trong thư mục cài của Claude Desktop được tính (không đụng `claude.exe` của Claude Code), và chỉ instance dùng đúng thư mục dữ liệu ClaudeHop đang quản lý (instance mở bằng `--user-data-dir` khác bị bỏ qua).
+Thoát Claude: bấm nút đóng (`WM_CLOSE`) chỉ ẩn Claude Desktop xuống khay hệ thống, nên ClaudeHop đóng Claude như khi Windows đăng xuất hay trình cài đặt cập nhật app: gửi `WM_QUERYENDSESSION` rồi `WM_ENDSESSION` (`ENDSESSION_CLOSEAPP`) tới các cửa sổ của Claude. Claude lưu dữ liệu và thoát hẳn trong khoảng một giây. Nếu Claude từ chối hay vẫn chạy, ClaudeHop thử thêm `WM_CLOSE`, rồi hỏi có buộc thoát không (`TerminateProcess`) trước khi đổi tài khoản. Chỉ process `claude.exe` nằm trong thư mục cài của Claude Desktop được tính (không đụng `claude.exe` của Claude Code), và chỉ instance dùng đúng thư mục dữ liệu ClaudeHop đang quản lý (instance mở bằng `--user-data-dir` khác bị bỏ qua).
 
 Token trong `config.json` được Claude mã hoá bằng DPAPI của tài khoản Windows, nên snapshot chỉ dùng được trên đúng máy và đúng user Windows đó.
 

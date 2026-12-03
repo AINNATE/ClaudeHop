@@ -145,7 +145,7 @@ try {
     $quitBefore = Count "quit"
     $launchBefore = Count "launch"
     [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]1000, [IntPtr]::Zero)
-    Check "switch quit the fake Claude gracefully (WM_CLOSE)" { WaitFor { (Count "quit") -gt $quitBefore } 30 }
+    Check "switch quit the fake Claude gracefully" { WaitFor { (Count "quit") -gt $quitBefore } 30 }
     Check "switch restored Personal's sign-in" {
         WaitFor { (Get-Content (Join-Path $claudeData "config.json") -Raw) -match "`"lastKnownAccountUuid`" ?: `"$A`"" } 15
     }

@@ -158,7 +158,16 @@ final class SessionSyncTests: XCTestCase {
         let (store, a, _) = try makeStore()
         let orgB = claudeDir.appendingPathComponent("claude-code-sessions/acc-b/org-b")
         try fm.removeItem(at: orgB)
-        try fm.createSymbolicLink(at: orgB, withDestinationURL: claudeDir.appendingPathComponent("claude-code-sessions/acc-a/org-a"))
+        do {
+            try fm.createSymbolicLink(at: orgB, withDestinationURL: claudeDir.appendingPathComponent("claude-code-sessions/acc-a/org-a"))
+        } catch {
+            #if os(Windows)
+            // Windows chỉ cho tạo symlink khi chạy với quyền admin hoặc bật Developer Mode.
+            throw XCTSkip("creating a symbolic link needs admin rights or Developer Mode on Windows: \(error)")
+            #else
+            throw error
+            #endif
+        }
 
         try store.setMaster(a)
         XCTAssertEqual(try store.syncSessions(), SessionSync.Report())
