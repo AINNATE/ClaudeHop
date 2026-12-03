@@ -35,7 +35,7 @@ final class UpdaterTests: XCTestCase {
         XCTAssertFalse(UpdateCheck.isValidVersion("1.2.3.4.5"))
         XCTAssertFalse(UpdateCheck.isValidVersion("1.٢"))
         XCTAssertTrue(UpdateCheck.isValidVersion("1.10.0"))
-        XCTAssertTrue(UpdateCheck.isValidRepository("xuanlinh91/ClaudeHop"))
+        XCTAssertTrue(UpdateCheck.isValidRepository("AINNATE/ClaudeHop"))
         XCTAssertFalse(UpdateCheck.isValidRepository("../etc"))
         XCTAssertFalse(UpdateCheck.isValidRepository("owner/repo?x=1"))
     }
