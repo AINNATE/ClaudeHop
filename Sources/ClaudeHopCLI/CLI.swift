@@ -79,7 +79,7 @@ public struct CLI {
             return 1
         } catch {
             // Lỗi từ core: trên Linux/Windows L() của core chưa theo LANG, tra lại bảng dịch ở đây.
-            err(L(error.localizedDescription))
+            err(localizedString(error.localizedDescription))
             return 1
         }
     }
@@ -93,6 +93,8 @@ public struct CLI {
         switch command {
         case "help", "-h", "--help":
             out(Self.usage)
+        case "tray-strings":
+            try printJSON(Self.trayStrings)
         case "version", "--version":
             out("claudehop " + Self.version)
         case "list", "ls":
@@ -390,31 +392,90 @@ public struct CLI {
         return options
     }
 
+    // Mỗi dòng mô tả là một chuỗi dịch riêng (cột lệnh giữ nguyên tiếng Anh).
     public static var usage: String {
-        L("""
-        claudehop: switch between Claude Desktop accounts and sync sessions, sidebar sections and settings from a master account.
+        let commands: [(String, String)] = [
+            ("list", L("Saved accounts (* = signed in now)")),
+            ("status", L("Signed-in account, master, Claude Desktop and data folders")),
+            ("switch <account>", L("Quit Claude, save the current account, load <account>, reopen Claude")),
+            ("save [name]", L("Save the signed-in account (or rename it when it is already saved)")),
+            ("add", L("Save the current account and sign out, to sign in to another one")),
+            ("rename <account> <name>", L("Rename a saved account")),
+            ("delete <account>", L("Remove a saved account (its chats and sessions stay in Claude)")),
+            ("master [<account>|--none]", L("Show or choose the master account; --none stops syncing")),
+            ("sync-options <account> [--sessions on|off] [--sidebar on|off] [--settings on|off]",
+             L("Show or change what <account> syncs from the master")),
+            ("sync", L("Sync now without switching (Claude quits while it runs)")),
+        ]
+        let options: [(String, String)] = [
+            ("--json", L("Machine-readable output (list, status, sync-options)")),
+            ("--no-launch", L("Don't open Claude Desktop afterwards")),
+            ("--force", L("Force quit Claude Desktop if it doesn't quit in time")),
+            ("--yes", L("Don't ask for confirmation")),
+        ]
+        func rows(_ items: [(String, String)], width: Int) -> [String] {
+            items.flatMap { name, text -> [String] in
+                name.count < width
+                    ? ["  " + name.padding(toLength: width, withPad: " ", startingAt: 0) + " " + text]
+                    : ["  " + name, String(repeating: " ", count: width + 3) + text]
+            }
+        }
+        return ([L("claudehop: switch between Claude Desktop accounts and sync sessions, sidebar sections and settings from a master account."),
+                 "", L("Commands:")]
+            + rows(commands, width: 24)
+            + ["", L("<account> is a name, a number from \"list\", or the start of the account UUID."), "", L("Options:")]
+            + rows(options, width: 11)).joined(separator: "\n")
+    }
 
-        Commands:
-          list                     Saved accounts (* = signed in now)
-          status                   Signed-in account, master, Claude Desktop and data folders
-          switch <account>         Quit Claude, save the current account, load <account>, reopen Claude
-          save [name]              Save the signed-in account (or rename it when it is already saved)
-          add                      Save the current account and sign out, to sign in to another one
-          rename <account> <name>  Rename a saved account
-          delete <account>         Remove a saved account (its chats and sessions stay in Claude)
-          master [<account>|--none]
-                                   Show or choose the master account; --none stops syncing
-          sync-options <account> [--sessions on|off] [--sidebar on|off] [--settings on|off]
-                                   Show or change what <account> syncs from the master
-          sync                     Sync now without switching (Claude quits while it runs)
-
-        <account> is a name, a number from "list", or the start of the account UUID.
-
-        Options:
-          --json       Machine-readable output (list, status, sync-options)
-          --no-launch  Don't open Claude Desktop afterwards
-          --force      Force quit Claude Desktop if it doesn't quit in time
-          --yes        Don't ask for confirmation
-        """)
+    // Chuỗi của tray Linux (linux/claudehop-tray), dịch theo cùng ngôn ngữ với CLI. Tray đọc bằng
+    // `claudehop tray-strings` thay vì tự đọc bảng dịch, nên mọi key đều là literal trong code Swift.
+    static var trayStrings: [String: String] {
+        [
+            "ClaudeHop": L("ClaudeHop"),
+            "Switching account…": L("Switching account…"),
+            "Switching…": L("Switching…"),
+            "Signed in: %@": L("Signed in: %@"),
+            "Signed in: unsaved account (%@)": L("Signed in: unsaved account (%@)"),
+            "Claude: not signed in": L("Claude: not signed in"),
+            "No saved accounts yet": L("No saved accounts yet"),
+            "%@ (master)": L("%@ (master)"),
+            "Save Current Account…": L("Save Current Account…"),
+            "Rename Current Account…": L("Rename Current Account…"),
+            "Save Current Account": L("Save Current Account"),
+            "Rename Current Account": L("Rename Current Account"),
+            "Give this Claude account a name (for example: Personal, Work).": L("Give this Claude account a name (for example: Personal, Work)."),
+            "Account name": L("Account name"),
+            "Save": L("Save"),
+            "Cancel": L("Cancel"),
+            "Continue": L("Continue"),
+            "Add Account…": L("Add Account…"),
+            "Add another Claude account": L("Add another Claude account"),
+            "Claude Desktop will restart on the sign-in screen. Your current account is saved first, so you can switch back at any time. After signing in, choose \"Save Current Account…\" in this menu.":
+                L("Claude Desktop will restart on the sign-in screen. Your current account is saved first, so you can switch back at any time. After signing in, choose \"Save Current Account…\" in this menu."),
+            "Master Account": L("Master Account"),
+            "Sync from \"%@\"?": L("Sync from \"%@\"?"),
+            "This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it under \"What Each Account Syncs\". Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs.":
+                L("This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it under \"What Each Account Syncs\". Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs."),
+            "Sync": L("Sync"),
+            "Stop Session Sync…": L("Stop Session Sync…"),
+            "Stop syncing sessions?": L("Stop syncing sessions?"),
+            "Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs.":
+                L("Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs."),
+            "Stop Sync": L("Stop Sync"),
+            "What Each Account Syncs": L("What Each Account Syncs"),
+            "Pick a master account first": L("Pick a master account first"),
+            "Sessions": L("Sessions"),
+            "Sections": L("Sections"),
+            "Settings": L("Settings"),
+            "Sync Now": L("Sync Now"),
+            "Show Data Folder": L("Show Data Folder"),
+            "Quit ClaudeHop": L("Quit ClaudeHop"),
+            "Claude Desktop is still running": L("Claude Desktop is still running"),
+            "It may be waiting for a dialog or finishing a task. Force quit it to continue switching?":
+                L("It may be waiting for a dialog or finishing a task. Force quit it to continue switching?"),
+            "Force Quit": L("Force Quit"),
+            "claudehop is not working. Run \"claudehop status\" in a terminal to see why.":
+                L("claudehop is not working. Run \"claudehop status\" in a terminal to see why."),
+        ]
     }
 }

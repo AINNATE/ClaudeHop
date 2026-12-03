@@ -7,7 +7,6 @@
 # cùng một panel hiện được icon StatusNotifier (XFCE: plugin "Status Notifier"/systray mới; GNOME:
 # extension AppIndicator).
 import json
-import locale
 import os
 import re
 import shutil
@@ -18,33 +17,19 @@ import threading
 HERE = os.path.dirname(os.path.realpath(__file__))
 
 
-# MARK: - Bản dịch: dùng chung vi.lproj/Localizable.strings với CLI và app macOS (key = tiếng Anh).
+# MARK: - Bản dịch: tray hỏi CLI (`claudehop tray-strings`), nên dịch theo cùng ngôn ngữ và cùng bảng
+# vi.lproj/Localizable.strings với CLI (key = bản tiếng Anh).
 
-def _language():
-    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
-        value = os.environ.get(name, "")
-        if value:
-            return value.split(":")[0].split(".")[0].split("_")[0].lower()
-    lang = locale.getlocale()[0] or ""
-    return lang.split("_")[0].lower()
+STRINGS = {}
 
 
-def _load_strings():
-    lang = _language()
-    if not lang or lang == "en":
-        return {}
-    path = os.path.join(HERE, lang + ".lproj", "Localizable.strings")
-    if not os.path.exists(path):
-        return {}
-    text = open(path, encoding="utf-8").read()
-    table = {}
-    unescape = lambda s: re.sub(r'\\(.)', lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
-    for key, value in re.findall(r'^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";', text, re.M):
-        table[unescape(key)] = unescape(value)
-    return table
-
-
-STRINGS = _load_strings()
+def load_strings(cli):
+    try:
+        done = subprocess.run([cli, "tray-strings"], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if done.returncode == 0:
+            STRINGS.update(json.loads(done.stdout))
+    except (OSError, ValueError):
+        pass
 
 
 def L(key, *args):
@@ -362,6 +347,7 @@ def main():
         print("claudehop-tray: GTK %d.%d, %s, CLI %s (status exit %d)" % (
             Gtk.get_major_version(), Gtk.get_minor_version(), AppIndicator.__name__, cli, code))
         return code
+    load_strings(cli)
     Tray(cli)
     Gtk.main()
     return 0
