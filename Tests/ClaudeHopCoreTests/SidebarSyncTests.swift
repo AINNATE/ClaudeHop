@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClaudeHop
+@testable import ClaudeHopCore
 
 final class SidebarSyncTests: XCTestCase {
     private let fm = FileManager.default

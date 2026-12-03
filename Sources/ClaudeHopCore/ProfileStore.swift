@@ -1,31 +1,37 @@
 import Foundation
 
-struct Profile: Codable, Identifiable, Equatable {
-    let id: UUID
-    var name: String
+public struct Profile: Codable, Identifiable, Equatable {
+    public let id: UUID
+    public var name: String
     // lastKnownAccountUuid của Claude lúc chụp snapshot; dùng để biết tài khoản nào đang đăng nhập.
-    var accountUUID: String?
-    var savedAt: Date
+    public var accountUUID: String?
+    public var savedAt: Date
     // Đồng bộ gì từ master vào tài khoản này (nil = bản cũ chưa đặt → bật hết). Không áp dụng cho
     // chính master.
-    var sync: SyncOptions?
+    public var sync: SyncOptions?
 
-    var syncOptions: SyncOptions { sync ?? SyncOptions() }
+    public var syncOptions: SyncOptions { sync ?? SyncOptions() }
 }
 
-struct SyncOptions: Codable, Equatable {
+public struct SyncOptions: Codable, Equatable {
     // Dùng chung session Claude Code/Cowork với master.
-    var sessions = true
+    public var sessions = true
     // Nhận section sidebar từ master và gộp chỉnh sửa section về master.
-    var sidebar = true
+    public var sidebar = true
     // Nhận cài đặt Claude (Local Storage, xem SettingsSync) từ master.
-    var settings = true
+    public var settings = true
+
+    public init(sessions: Bool = true, sidebar: Bool = true, settings: Bool = true) {
+        self.sessions = sessions
+        self.sidebar = sidebar
+        self.settings = settings
+    }
 }
 
-enum ProfileStoreError: LocalizedError {
+public enum ProfileStoreError: LocalizedError {
     case snapshotMissing(String)
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .snapshotMissing(let name):
             return String(format: L("Saved login data for \"%@\" is missing."), name)
@@ -34,49 +40,49 @@ enum ProfileStoreError: LocalizedError {
 }
 
 // Lưu danh sách tài khoản và snapshot đăng nhập của từng tài khoản tại
-// ~/Library/Application Support/ClaudeHop/.
-final class ProfileStore {
-    static let shared = ProfileStore()
+// thư mục dữ liệu của ClaudeHop (PlatformPaths.claudeHopData: macOS ~/Library/Application Support/ClaudeHop,
+// Windows %APPDATA%\ClaudeHop, Linux ${XDG_CONFIG_HOME:-~/.config}/ClaudeHop).
+public final class ProfileStore {
+    public static let shared = ProfileStore()
 
     private let fileManager = FileManager.default
-    let rootDirectory: URL
+    public let rootDirectory: URL
     private var indexURL: URL { rootDirectory.appendingPathComponent("profiles.json") }
     private var snapshotsDirectory: URL { rootDirectory.appendingPathComponent("profiles", isDirectory: true) }
 
     private static let authConfigFileName = "auth-config.json"
 
-    private(set) var profiles: [Profile] = []
+    public private(set) var profiles: [Profile] = []
 
     // Tài khoản mà mọi tài khoản khác dùng chung session theo (nil = không đồng bộ). Mỗi tài khoản
     // phụ chọn riêng đồng bộ gì qua Profile.sync.
-    private(set) var masterProfileID: UUID?
+    public private(set) var masterProfileID: UUID?
     private var settingsURL: URL { rootDirectory.appendingPathComponent("settings.json") }
-    var backupsDirectory: URL { rootDirectory.appendingPathComponent("session-backups", isDirectory: true) }
+    public var backupsDirectory: URL { rootDirectory.appendingPathComponent("session-backups", isDirectory: true) }
 
-    var masterProfile: Profile? {
+    public var masterProfile: Profile? {
         guard let masterProfileID else { return nil }
         return profiles.first { $0.id == masterProfileID }
     }
 
-    init(rootDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/ClaudeHop", isDirectory: true)) {
+    public init(rootDirectory: URL = PlatformPaths.claudeHopData) {
         self.rootDirectory = rootDirectory
         try? createPrivateDirectory(rootDirectory)
         try? createPrivateDirectory(snapshotsDirectory)
         load()
     }
 
-    func snapshotDirectory(for profile: Profile) -> URL {
+    public func snapshotDirectory(for profile: Profile) -> URL {
         snapshotsDirectory.appendingPathComponent(profile.id.uuidString, isDirectory: true)
     }
 
-    func profile(forAccountUUID uuid: String?) -> Profile? {
+    public func profile(forAccountUUID uuid: String?) -> Profile? {
         guard let uuid else { return nil }
         return profiles.first { $0.accountUUID == uuid }
     }
 
     // Tuỳ chọn đồng bộ của tài khoản; tài khoản chưa lưu thành profile thì mặc định bật hết.
-    func syncOptions(forAccount account: String) -> SyncOptions {
+    public func syncOptions(forAccount account: String) -> SyncOptions {
         profile(forAccountUUID: account)?.syncOptions ?? SyncOptions()
     }
 
@@ -126,7 +132,7 @@ final class ProfileStore {
 
     // Đặt master mới. Nếu đổi từ master khác, bỏ đồng bộ cũ trước (chép dữ liệu dùng chung
     // thành bản thật) rồi mới liên kết lại theo master mới.
-    func setMaster(_ profile: Profile?) throws {
+    public func setMaster(_ profile: Profile?) throws {
         if masterProfileID != nil, masterProfileID != profile?.id {
             try SessionSync.unlink(accounts: profiles.compactMap(\.accountUUID))
         }
@@ -138,7 +144,7 @@ final class ProfileStore {
     // Đổi tuỳ chọn đồng bộ của một tài khoản; có hiệu lực từ lần đổi tài khoản kế tiếp. Tắt sidebar
     // thì xoá "base" của tài khoản đó: nếu sau này bật lại, chỉnh sửa section làm trong lúc tắt
     // không bị gộp ngược về master; tài khoản chỉ gộp về master sau khi nhận lại sidebar từ master.
-    func setSyncOptions(_ options: SyncOptions, for profile: Profile) throws {
+    public func setSyncOptions(_ options: SyncOptions, for profile: Profile) throws {
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let old = profiles[index].syncOptions
         guard old != options else { return }
@@ -154,7 +160,7 @@ final class ProfileStore {
     // khoản phụ. Bản Local Storage trước khi chép được giữ trong settings-backups/ (5 bản gần nhất
     // mỗi tài khoản) để quay lại được nếu có gì sai.
     @discardableResult
-    func pullSettingsFromMaster(intoLiveAccount account: String?) throws -> Int {
+    public func pullSettingsFromMaster(intoLiveAccount account: String?) throws -> Int {
         guard let master = masterProfile, let masterAccount = master.accountUUID,
               let account, account != masterAccount, syncOptions(forAccount: account).settings
         else { return 0 }
@@ -202,7 +208,7 @@ final class ProfileStore {
 
     // Chép section sidebar của master vào Local Storage đang dùng của Claude (tài khoản phụ),
     // và nhớ bản đã chép làm "base" để lần rời tài khoản này biết người dùng đã sửa gì.
-    func pullSidebarFromMaster(intoLiveAccount account: String?) throws {
+    public func pullSidebarFromMaster(intoLiveAccount account: String?) throws {
         guard let master = masterProfile, let masterAccount = master.accountUUID,
               let account, account != masterAccount, syncOptions(forAccount: account).sidebar
         else { return }
@@ -219,7 +225,7 @@ final class ProfileStore {
     // Đưa chỉnh sửa section trên tài khoản phụ (đã lưu trong snapshot của nó) về master bằng
     // gộp ba chiều với base. Không làm gì nếu tài khoản chưa từng nhận sidebar từ master, nếu
     // không có thay đổi, hoặc nếu kết quả sẽ làm master từ có section thành rỗng.
-    func pushSidebarToMaster(from profile: Profile) throws {
+    public func pushSidebarToMaster(from profile: Profile) throws {
         guard let master = masterProfile, let masterAccount = master.accountUUID,
               let account = profile.accountUUID, account != masterAccount, syncOptions(forAccount: account).sidebar,
               let base = readJSON(sidebarBaseURL(for: account)) as? SidebarSync.Projection
@@ -293,7 +299,7 @@ final class ProfileStore {
     // Gọi lại nhiều lần không sao: thư mục org mới (vd tài khoản vừa đăng nhập lần đầu) sẽ được
     // đồng bộ ở lần sau.
     @discardableResult
-    func syncSessions() throws -> SessionSync.Report {
+    public func syncSessions() throws -> SessionSync.Report {
         guard let master = masterProfile?.accountUUID else { return SessionSync.Report() }
         let others = profiles.filter(\.syncOptions.sessions).compactMap(\.accountUUID).filter { $0 != master }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
@@ -312,13 +318,13 @@ final class ProfileStore {
         try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: indexURL.path)
     }
 
-    func rename(_ profile: Profile, to name: String) throws {
+    public func rename(_ profile: Profile, to name: String) throws {
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         profiles[index].name = name
         try persist()
     }
 
-    func delete(_ profile: Profile) throws {
+    public func delete(_ profile: Profile) throws {
         if profile.id == masterProfileID {
             masterProfileID = nil
             try persistSettings()
@@ -333,7 +339,7 @@ final class ProfileStore {
 
     // Đưa profile tới vị trí `index` (tính trên danh sách trước khi rút profile ra, như kéo thả
     // trong NSTableView). Chỉ đổi thứ tự hiển thị.
-    func move(_ profile: Profile, to index: Int) throws {
+    public func move(_ profile: Profile, to index: Int) throws {
         guard let from = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let item = profiles.remove(at: from)
         let target = min(max(from < index ? index - 1 : index, 0), profiles.count)
@@ -341,7 +347,7 @@ final class ProfileStore {
         try persist()
     }
 
-    func move(_ profile: Profile, by offset: Int) throws {
+    public func move(_ profile: Profile, by offset: Int) throws {
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let target = index + offset
         guard profiles.indices.contains(target) else { return }
@@ -353,7 +359,7 @@ final class ProfileStore {
 
     // Chụp trạng thái đăng nhập hiện tại của Claude vào profile (tạo mới nếu profile == nil).
     @discardableResult
-    func saveCurrentLogin(into existing: Profile?, name: String?) throws -> Profile {
+    public func saveCurrentLogin(into existing: Profile?, name: String?) throws -> Profile {
         let accountUUID = ClaudeDesktop.currentAccountUUID()
         var profile = existing ?? Profile(
             id: UUID(),
@@ -408,7 +414,7 @@ final class ProfileStore {
     // sidebar từ master, để lần mở Claude kế tiếp đã thấy đủ section mà không cần đổi đi đổi lại.
     // Lỗi đồng bộ không làm hỏng việc lưu: profile đã được lưu, lỗi được báo sau.
     @discardableResult
-    func adoptCurrentLogin(into existing: Profile?, name: String?) throws -> Profile {
+    public func adoptCurrentLogin(into existing: Profile?, name: String?) throws -> Profile {
         let profile = try saveCurrentLogin(into: existing, name: name)
         var syncError: Error?
         do { try syncSessions() } catch { syncError = error }
@@ -419,7 +425,7 @@ final class ProfileStore {
     }
 
     // Đưa trạng thái đăng nhập của profile vào thư mục dữ liệu Claude.
-    func restoreLogin(of profile: Profile) throws {
+    public func restoreLogin(of profile: Profile) throws {
         let snapshot = snapshotDirectory(for: profile)
         let authURL = snapshot.appendingPathComponent(Self.authConfigFileName)
         guard fileManager.fileExists(atPath: authURL.path) else {
@@ -444,7 +450,7 @@ final class ProfileStore {
     }
 
     // Xoá trạng thái đăng nhập hiện tại để Claude mở ra màn hình đăng nhập (thêm tài khoản mới).
-    func removeCurrentLogin() throws {
+    public func removeCurrentLogin() throws {
         for item in ClaudeDesktop.authItems {
             let url = ClaudeDesktop.dataDirectory.appendingPathComponent(item)
             if fileManager.fileExists(atPath: url.path) {

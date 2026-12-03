@@ -12,16 +12,18 @@ import Foundation
 // giữ thư mục thật, và ClaudeHop chép qua lại lúc đổi tài khoản (bản mới hơn thắng).
 //
 // Chỉ gọi khi Claude Desktop đã thoát hẳn.
-enum SessionSync {
+public enum SessionSync {
     static let roots = ["claude-code-sessions", "local-agent-mode-sessions"]
 
-    struct Report: Equatable {
+    public struct Report: Equatable {
         // Symlink cũ (do bản ClaudeHop trước tạo ra) đã được thay bằng thư mục thật.
-        var materialized = 0
+        public var materialized = 0
         // Số file đã chép (vào master hoặc ra các tài khoản phụ).
-        var copied = 0
+        public var copied = 0
         // Số file session bị bỏ vì đã có tombstone deleted_<id> (đã chuyển vào backup).
-        var removed = 0
+        public var removed = 0
+
+        public init() {}
     }
 
     private static var fm: FileManager { .default }

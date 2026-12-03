@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClaudeHop
+@testable import ClaudeHopCore
 
 // Test trên thư mục Claude giả (CLAUDEHOP_CLAUDE_DATA_DIR) — chạy qua scripts/test.sh.
 final class SessionSyncTests: XCTestCase {
