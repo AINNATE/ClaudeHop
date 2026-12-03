@@ -51,7 +51,8 @@ var targets: [Target] = [
     ),
     .testTarget(
         name: "ClaudeHopCoreTests",
-        dependencies: ["ClaudeHopCore", "ClaudeHopCLI"],
+        // Test ký gói bằng Ed25519: swift-crypto ngoài macOS, như core.
+        dependencies: ["ClaudeHopCore", "ClaudeHopCLI"] + coreDependencies,
         path: "Tests/ClaudeHopCoreTests"
     ),
 ]

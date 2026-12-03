@@ -4,3 +4,5 @@ build/
 dist/
 *.xcodeproj/xcuserdata/
 .swiftpm/
+# Khoá bí mật ký bản cập nhật (scripts/update-signing-key.sh generate): không bao giờ commit.
+*.pem

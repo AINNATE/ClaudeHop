@@ -5,7 +5,8 @@ import Foundation
 // macOS. Mọi lệnh đi qua ProfileStore/AccountSwitcher của core, nên hành vi đồng bộ giống hệt app.
 @MainActor
 public struct CLI {
-    public static let version = "1.0.0"
+    // Version của bản build (scripts/stamp-version.sh ghi vào BuildInfo).
+    public static var version: String { BuildInfo.version }
 
     public var store: ProfileStore
     public var app: ClaudeAppController
@@ -52,6 +53,8 @@ public struct CLI {
         var launch = true
         var force = false
         var yes = false
+        var check = false
+        var ifDue = false
         var positional: [String] = []
         var named: [String: String] = [:]
     }
@@ -134,6 +137,8 @@ public struct CLI {
             try await setMaster(options)
         case "sync-options":
             try syncOptions(options)
+        case "update":
+            try await update(options)
         case "sync":
             try await makeSwitcher(options).syncNow()
             out(store.masterProfile == nil ? L("No master account, so there is nothing to sync.") : L("Synced with the master account."))
@@ -283,7 +288,7 @@ public struct CLI {
         ["sessions": sync.sessions, "sidebar": sync.sidebar, "settings": sync.settings]
     }
 
-    private func printJSON(_ object: Any) throws {
+    func printJSON(_ object: Any) throws {
         let data = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         out(String(decoding: data, as: UTF8.self))
     }
@@ -306,7 +311,7 @@ public struct CLI {
         return switcher
     }
 
-    private func confirm(_ question: String) -> Bool {
+    func confirm(_ question: String) -> Bool {
         Self.isYes(ask(question))
     }
 
@@ -369,6 +374,8 @@ public struct CLI {
             case "--force": options.force = true
             case "--yes", "-y": options.yes = true
             case "--none": options.named["none"] = ""
+            case "--check": options.check = true
+            case "--if-due": options.ifDue = true
             default:
                 var name = String(argument.dropFirst(2))
                 var value: String?
@@ -406,9 +413,10 @@ public struct CLI {
             ("sync-options <account> [--sessions on|off] [--sidebar on|off] [--settings on|off]",
              L("Show or change what <account> syncs from the master")),
             ("sync", L("Sync now without switching (Claude quits while it runs)")),
+            ("update [--check]", L("Check for a new ClaudeHop release and install it after you confirm; --check only checks")),
         ]
         let options: [(String, String)] = [
-            ("--json", L("Machine-readable output (list, status, sync-options)")),
+            ("--json", L("Machine-readable output (list, status, sync-options, update)")),
             ("--no-launch", L("Don't open Claude Desktop afterwards")),
             ("--force", L("Force quit Claude Desktop if it doesn't quit in time")),
             ("--yes", L("Don't ask for confirmation")),
@@ -476,6 +484,22 @@ public struct CLI {
             "Force Quit": L("Force Quit"),
             "claudehop is not working. Run \"claudehop status\" in a terminal to see why.":
                 L("claudehop is not working. Run \"claudehop status\" in a terminal to see why."),
+            "Check for Updates…": L("Check for Updates…"),
+            "Update to %@…": L("Update to %@…"),
+            "Updating…": L("Updating…"),
+            "ClaudeHop %@ is available": L("ClaudeHop %@ is available"),
+            "Click to see what's new and update.": L("Click to see what's new and update."),
+            "You have version %@.": L("You have version %@."),
+            "Install it now? ClaudeHop restarts when the update is done.": L("Install it now? ClaudeHop restarts when the update is done."),
+            "This update can't be installed automatically. Download it from the release page.":
+                L("This update can't be installed automatically. Download it from the release page."),
+            "Update Now": L("Update Now"),
+            "Later": L("Later"),
+            "Open Release Page": L("Open Release Page"),
+            "Update failed": L("Update failed"),
+            "ClaudeHop is up to date": L("ClaudeHop is up to date"),
+            "Version %@ is the newest version.": L("Version %@ is the newest version."),
+            "Couldn't check for updates": L("Couldn't check for updates"),
         ]
     }
 }

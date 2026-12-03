@@ -1,0 +1,253 @@
+name: Release
+
+# Bản release do GitHub build (không build trên máy người phát hành):
+# - push tag v<version> (scripts/release.sh tạo tag): build macOS, Linux, Windows, ký từng gói Ed25519
+#   bằng secret UPDATE_SIGNING_KEY và tạo GitHub Release với ghi chú trong tag;
+# - workflow_dispatch, hoặc push nhánh claude/rel-* (chạy thử workflow trước khi nó có trên main):
+#   dry run — build, ký (khoá dùng một lần nếu chưa có secret), upload artifact, KHÔNG tạo Release.
+# Runner macOS tính phút x10: đừng chạy lại vô ích; run cũ của cùng nhánh bị huỷ khi có run mới.
+on:
+  push:
+    tags: ['v*']
+    branches: ['claude/rel-*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version stamped into the dry-run build (default: the version in Resources/Info.plist)'
+        required: false
+        default: ''
+      platforms:
+        description: 'Platforms to build (dry run only)'
+        required: false
+        default: 'macos,linux,windows'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      platforms: ${{ steps.plan.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          committed="$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/ClaudeHopCore/BuildInfo.swift)"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish=true
+            platforms=macos,linux,windows
+            # Tag phải trỏ vào commit "Release <version>" của scripts/release.sh.
+            [[ "$version" == "$committed" ]] || { echo "::error::tag $GITHUB_REF_NAME but BuildInfo.swift says $committed (tag the commit made by scripts/release.sh)"; exit 1; }
+            [[ -s Resources/UpdatePublicKey.txt ]] || { echo "::error::Resources/UpdatePublicKey.txt is missing: installed apps could not verify this release"; exit 1; }
+          else
+            version="${INPUT_VERSION:-$committed}"
+            publish=false
+            platforms="${INPUT_PLATFORMS:-macos,linux,windows}"
+          fi
+          [[ "$version" =~ ^[0-9]{1,6}(\.[0-9]{1,6}){0,3}$ ]] || { echo "::error::invalid version '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+          echo "### ClaudeHop $version ($([[ $publish == true ]] && echo release || echo dry run): $platforms)" >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    needs: prepare
+    if: contains(needs.prepare.outputs.platforms, 'macos')
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/stamp-version.sh "$VERSION"
+      - name: Build ClaudeHop.app (Apple Silicon + Intel, ad-hoc signed)
+        run: ./scripts/build-app.sh --universal
+      - name: Package
+        run: |
+          app=build/ClaudeHop.app
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/ClaudeHop" -verify_arch arm64 x86_64
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" == "$VERSION" ]]
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" "dist/ClaudeHop-$VERSION-macos.zip"
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-macos
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    needs: prepare
+    if: contains(needs.prepare.outputs.platforms, 'linux')
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/stamp-version.sh "$VERSION"
+      - name: Build and package (Swift libraries linked statically)
+        run: ./scripts/package-linux.sh "$VERSION"
+      - name: Show the shared libraries claudehop needs
+        run: ldd "build/linux/ClaudeHop-$VERSION-linux-x86_64/claudehop"
+      - name: Install the package into a throwaway home
+        run: |
+          home="$(mktemp -d)"
+          tar -xzf "build/linux/ClaudeHop-$VERSION-linux-x86_64.tar.gz" -C "$home"
+          HOME="$home" "$home/ClaudeHop-$VERSION-linux-x86_64/install.sh"
+          [[ "$(HOME="$home" "$home/.local/bin/claudehop" version)" == "claudehop $VERSION" ]]
+          [[ "$(cat "$home/.local/lib/claudehop/version.txt")" == "$VERSION" ]]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux
+          path: build/linux/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    needs: prepare
+    if: contains(needs.prepare.outputs.platforms, 'windows')
+    runs-on: windows-2022
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      # Cùng toolchain với ci.yml (windows-2022: STL của VS mới hơn làm hỏng swift-crypto).
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      - name: Stamp version
+        shell: bash
+        run: ./scripts/stamp-version.sh "$VERSION"
+      - name: Build and package
+        shell: pwsh
+        run: ./scripts/windows/build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-windows
+          path: build/windows/ClaudeHop-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 7
+      # Dry run: thử tự cập nhật thật trên Windows (cài bản cũ → cập nhật bằng CLI và bằng tray → kiểm tra
+      # bản mới đã vào chỗ và tray mở lại; chữ ký sai bị từ chối). Build lại với khoá thử dùng một lần,
+      # sau khi gói thật đã được upload, nên gói phát hành không bao giờ chứa khoá thử.
+      - name: Build a copy with a throwaway update key
+        if: needs.prepare.outputs.publish != 'true'
+        shell: bash
+        run: |
+          openssl genpkey -algorithm ed25519 -out "$RUNNER_TEMP/update-test-key.pem"
+          ./scripts/update-signing-key.sh public-key "$RUNNER_TEMP/update-test-key.pem" > Resources/UpdatePublicKey.txt
+          ./scripts/stamp-version.sh "$VERSION"
+      - name: Build the test copy
+        if: needs.prepare.outputs.publish != 'true'
+        shell: pwsh
+        run: ./scripts/windows/build.ps1
+      - name: Prepare signed test packages
+        if: needs.prepare.outputs.publish != 'true'
+        shell: pwsh
+        run: |
+          ./scripts/windows/update-test.ps1 -Prepare -Feed "$env:RUNNER_TEMP\update-feed"
+          $key = "$env:RUNNER_TEMP/update-test-key.pem" -replace '\\', '/'
+          $packages = @(Get-ChildItem "$env:RUNNER_TEMP\update-feed\*.zip" | ForEach-Object { $_.FullName -replace '\\', '/' })
+          & "C:\Program Files\Git\bin\bash.exe" ./scripts/update-signing-key.sh sign $key @packages
+          if ($LASTEXITCODE -ne 0) { throw "signing failed" }
+      - name: Self-update test (CLI and tray)
+        if: needs.prepare.outputs.publish != 'true'
+        shell: pwsh
+        run: ./scripts/windows/update-test.ps1 -Run -Feed "$env:RUNNER_TEMP\update-feed"
+
+  sign:
+    needs: [prepare, macos, linux, windows]
+    # Chạy cả khi một nền tảng bị bỏ qua (dry run một phần), không chạy khi có job lỗi.
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - name: Sign every package (Ed25519, <package>.sig)
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          shopt -s nullglob
+          packages=(dist/ClaudeHop-"$VERSION"-*)
+          if [[ "$PUBLISH" == true ]]; then
+            for name in macos.zip linux-x86_64.tar.gz windows-x64.zip; do
+              [[ -f "dist/ClaudeHop-$VERSION-$name" ]] || { echo "::error::missing ClaudeHop-$VERSION-$name"; exit 1; }
+            done
+          fi
+          (( ${#packages[@]} > 0 )) || { echo "::error::no packages to sign"; exit 1; }
+
+          umask 077
+          key="$RUNNER_TEMP/update-signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          if [[ -n "$UPDATE_SIGNING_KEY" ]]; then
+            printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          elif [[ "$PUBLISH" == true ]]; then
+            echo "::error::secret UPDATE_SIGNING_KEY is not set"; exit 1
+          else
+            echo "::warning::secret UPDATE_SIGNING_KEY is not set: this dry run signs with a throwaway key"
+            openssl genpkey -algorithm ed25519 -out "$key"
+          fi
+          public="$(./scripts/update-signing-key.sh public-key "$key")"
+          committed="$(tr -d '[:space:]' < Resources/UpdatePublicKey.txt 2>/dev/null || true)"
+          if [[ "$public" != "$committed" ]]; then
+            # Bản đã cài chỉ tin khoá nhúng trong nó (Resources/UpdatePublicKey.txt).
+            [[ "$PUBLISH" == true ]] && { echo "::error::UPDATE_SIGNING_KEY does not match Resources/UpdatePublicKey.txt"; exit 1; }
+            echo "::warning::signing key $public is not the committed public key '${committed:-none}'"
+          fi
+          ./scripts/update-signing-key.sh sign "$key" "${packages[@]}"
+          ./scripts/update-signing-key.sh verify "$public" "${packages[@]}"
+          (cd dist && sha256sum ClaudeHop-* | tee -a "$GITHUB_STEP_SUMMARY")
+
+      - name: Upload signed packages (dry run)
+        if: needs.prepare.outputs.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-packages-${{ needs.prepare.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Create the GitHub Release
+        if: needs.prepare.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          git fetch --force origin "refs/tags/$tag:refs/tags/$tag"
+          notes="$RUNNER_TEMP/notes.md"
+          # Ghi chú = nội dung tag có chú thích (scripts/release.sh), bỏ chữ ký GPG nếu có.
+          git for-each-ref "refs/tags/$tag" --format='%(contents)' | sed '/^-----BEGIN PGP SIGNATURE-----/,$d' > "$notes"
+          args=(--title "ClaudeHop $VERSION" --verify-tag)
+          if [[ -n "$(tr -d '[:space:]' < "$notes")" ]]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
+          gh release create "$tag" dist/ClaudeHop-"$VERSION"-* "${args[@]}"

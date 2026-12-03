@@ -87,6 +87,7 @@ enum Win32 {
     static let NIF_MESSAGE: UINT = 0x1
     static let NIF_ICON: UINT = 0x2
     static let NIF_TIP: UINT = 0x4
+    static let NIF_INFO: UINT = 0x10
 
     static let SW_HIDE: Int32 = 0
     static let SW_SHOWNORMAL: Int32 = 1

@@ -74,6 +74,11 @@ class Tray:
         self.state = None
         self.state_key = None
         self.busy = False
+        # Bản mới tìm thấy (JSON của `claudehop update --check --json`), và việc kiểm tra/cài đang chạy.
+        self.update = None
+        self.notified_version = None
+        self.checking = False
+        self.updating = False
         icon_dir = os.path.join(HERE, "icons")
         self.indicator = AppIndicator.Indicator.new("claudehop", "claudehop", AppIndicator.IndicatorCategory.APPLICATION_STATUS)
         if os.path.isdir(icon_dir):
@@ -83,12 +88,23 @@ class Tray:
         self.refresh()
         # Cập nhật tên tài khoản khi người dùng đăng nhập/đăng xuất ngay trong Claude.
         GLib.timeout_add_seconds(5, self._tick)
+        # Kiểm tra cập nhật: lần đầu sau 1 phút, rồi mỗi giờ; CLI (--if-due) chỉ hỏi GitHub mỗi ngày một lần.
+        GLib.timeout_add_seconds(60, self._first_update_check)
 
     # MARK: Trạng thái
 
     def _tick(self):
         if not self.busy:
             self.refresh()
+        return True
+
+    def _first_update_check(self):
+        self.check_for_updates(manual=False)
+        GLib.timeout_add_seconds(3600, self._update_tick)
+        return False
+
+    def _update_tick(self):
+        self.check_for_updates(manual=False)
         return True
 
     def refresh(self):
@@ -125,7 +141,14 @@ class Tray:
         state = self.state
         current = self.current()
 
-        if self.busy:
+        if self.update:
+            self.add_item(menu, L("Update to %@…", self.update["version"]), self.on_show_update,
+                          sensitive=not self.busy and not self.updating)
+            menu.append(Gtk.SeparatorMenuItem())
+
+        if self.updating:
+            header = L("Updating…")
+        elif self.busy:
             header = L("Switching account…")
         elif state is None:
             header = L("ClaudeHop")
@@ -166,6 +189,8 @@ class Tray:
 
         if state:
             self.add_item(menu, L("Show Data Folder"), lambda _i: self.open_folder(state["claudeHopDirectory"]))
+        self.add_item(menu, L("Check for Updates…"), lambda _i: self.check_for_updates(manual=True),
+                      sensitive=not self.checking and not self.updating)
         self.add_item(menu, L("Quit"), lambda _i: Gtk.main_quit())
         menu.show_all()
         self.indicator.set_menu(menu)
@@ -301,7 +326,114 @@ class Tray:
         self.refresh()
         return False
 
+    # MARK: Cập nhật (CLI tải, kiểm tra chữ ký và thay ~/.local/lib/claudehop; chỉ cài khi người dùng đồng ý)
+
+    def check_for_updates(self, manual):
+        if self.checking or self.updating:
+            return True
+        self.checking = True
+        arguments = ["update", "--check", "--json"] + ([] if manual else ["--if-due"])
+
+        def work():
+            code, out, err = self.run_cli(arguments)
+            GLib.idle_add(self.finish_check, manual, code, out, err)
+
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    def finish_check(self, manual, code, out, err):
+        self.checking = False
+        info = None
+        if code == 0:
+            try:
+                info = json.loads(out)
+            except ValueError:
+                info = None
+        if info is None:
+            if manual:
+                self.show_message(L("Couldn't check for updates"), err.strip() or out.strip(), Gtk.MessageType.WARNING)
+            self.rebuild()
+            return False
+        status = info.get("status")
+        if status == "update":
+            self.update = info
+        elif status == "up-to-date":
+            self.update = None
+        self.rebuild()
+        if status == "update" and (manual or self.notified_version != info["version"]):
+            self.notified_version = info["version"]
+            if manual:
+                self.present_update(info)
+            else:
+                self.notify(L("ClaudeHop %@ is available", info["version"]), L("Click to see what's new and update."))
+        elif status == "up-to-date" and manual:
+            self.show_message(L("ClaudeHop is up to date"), L("Version %@ is the newest version.", info.get("current", "")),
+                              Gtk.MessageType.INFO)
+        return False
+
+    def on_show_update(self, _item):
+        if self.update:
+            self.present_update(self.update)
+
+    def present_update(self, info):
+        text = L("You have version %@.", info.get("current", ""))
+        if info.get("notes"):
+            text += "\n\n" + info["notes"]
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.INFO, text=L("ClaudeHop %@ is available", info["version"]))
+        if info.get("installable"):
+            text += "\n\n" + L("Install it now? ClaudeHop restarts when the update is done.")
+            dialog.add_buttons(L("Later"), Gtk.ResponseType.CANCEL, L("Update Now"), Gtk.ResponseType.OK)
+        else:
+            text += "\n\n" + L("This update can't be installed automatically. Download it from the release page.")
+            if info.get("reason"):
+                text += "\n(" + info["reason"] + ")"
+            dialog.add_buttons(L("Later"), Gtk.ResponseType.CANCEL, L("Open Release Page"), Gtk.ResponseType.OK)
+        dialog.format_secondary_text(text)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        dialog.set_keep_above(True)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return
+        if info.get("installable"):
+            self.install_update(info)
+        else:
+            self.open_folder(info["page"])
+
+    def install_update(self, info):
+        if self.busy or self.updating:
+            return
+        self.updating = True
+        self.rebuild()
+
+        def work():
+            code, out, err = self.run_cli(["update", "--yes", "--json"])
+            GLib.idle_add(self.finish_install, info, code, out, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish_install(self, info, code, _out, err):
+        if code == 0:
+            # Thư mục cài đã là bản mới: mở lại tray từ chính đường dẫn đó.
+            os.execv(sys.executable, [sys.executable, os.path.join(HERE, "claudehop-tray")] + sys.argv[1:])
+        self.updating = False
+        self.rebuild()
+        self.show_message(L("Update failed"), err.strip(), Gtk.MessageType.WARNING)
+        return False
+
+    def notify(self, title, message):
+        sender = shutil.which("notify-send")
+        if sender:
+            subprocess.Popen([sender, "--app-name=ClaudeHop", title, message],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     # MARK: Hộp thoại
+
+    def show_message(self, title, message, kind):
+        dialog = Gtk.MessageDialog(message_type=kind, buttons=Gtk.ButtonsType.OK, text=title, secondary_text=message)
+        dialog.set_keep_above(True)
+        dialog.run()
+        dialog.destroy()
 
     def confirm(self, title, message, ok):
         dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text=title, secondary_text=message)

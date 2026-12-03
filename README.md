@@ -32,14 +32,14 @@ ClaudeHop keeps a saved sign-in for every account and swaps them for you. It can
   - Linux and Windows: a system tray app.
   - Everywhere: a full `claudehop` command-line tool.
 - **English and Vietnamese UI.** The UI follows your system language by default.
-- **Signed self-updates** (macOS).
+- **Signed self-updates** on macOS, Linux and Windows, from releases built by GitHub Actions.
 
 ## Requirements
 
 | Platform | Requirements |
 |---|---|
 | macOS | macOS 13 or later, Xcode Command Line Tools (to build) |
-| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)), [Swift 5.10+](https://www.swift.org/install/linux/) to build. For the tray: GTK 3 and AppIndicator. |
+| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)), x86_64 and `libcurl4` for the release package, or [Swift 5.10+](https://www.swift.org/install/linux/) to build. For the tray: GTK 3 and AppIndicator. |
 | Windows | Claude Desktop for Windows. To build from source: the Swift toolchain for Windows and Visual Studio Build Tools. |
 
 Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude`.
@@ -58,13 +58,22 @@ This builds the app, installs it to `/Applications/ClaudeHop.app` and launches i
 
 ### Linux
 
+Download `ClaudeHop-<version>-linux-x86_64.tar.gz` from [Releases](https://github.com/AINNATE/ClaudeHop/releases), then:
+
+```bash
+tar -xzf ClaudeHop-*-linux-x86_64.tar.gz
+./ClaudeHop-*-linux-x86_64/install.sh --autostart
+```
+
+Or build from source (needs [Swift](https://www.swift.org/install/linux/)):
+
 ```bash
 git clone https://github.com/AINNATE/ClaudeHop.git
 cd ClaudeHop
 ./scripts/install-linux.sh --autostart
 ```
 
-This installs to `~/.local` and needs no `sudo`. The tray icon also needs these packages (Debian, Ubuntu, Kali):
+Both install to `~/.local` and need no `sudo`. The tray icon also needs these packages (Debian, Ubuntu, Kali):
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
@@ -74,7 +83,7 @@ To uninstall, run `./scripts/install-linux.sh --uninstall`. Your saved accounts 
 
 ### Windows
 
-Download `ClaudeHop-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases), extract it, and run this in PowerShell from that folder:
+Download `ClaudeHop-<version>-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases), extract it, and run this in PowerShell from that folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -LaunchAtLogin
@@ -117,6 +126,7 @@ claudehop switch Work                # switch by name, list number or UUID prefi
 claudehop save Personal              # save the signed-in account
 claudehop master Personal            # choose the master
 claudehop sync-options Work --sidebar off
+claudehop update                     # install a new release (asks first); --check only checks
 claudehop help                       # all commands and flags
 ```
 
@@ -131,13 +141,27 @@ Choose **Settings ▸ Language**:
 
 On Windows the tray and the `claudehop` command share this choice (stored in `%LOCALAPPDATA%\ClaudeHop.plist`).
 
-### Updates (macOS)
+### Updates
 
-ClaudeHop checks [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) once a day. When a new version is available, it notifies you and installs only after you confirm. An update is installed only if all three checks pass:
+Releases are built by GitHub Actions from a version tag, not on anyone's computer. Each release has one package per platform, each with an Ed25519 signature (`<package>.sig`):
 
-- its Ed25519 signature matches the public key built into the app;
-- its bundle identifier and version are valid;
-- `codesign --verify` shows the bundle is intact.
+| Platform | Package |
+|---|---|
+| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.zip` |
+| Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
+| Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
+
+The menu bar app (macOS) and the tray (Linux, Windows) check [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) once a day; turn this off under **Check for Updates Automatically**. You can also choose **Check for Updates…**, or run `claudehop update --check`. When a new version is available, ClaudeHop tells you and installs it only after you confirm. `claudehop update` also asks first; add `--yes` to skip the question.
+
+An update is installed only if all these checks pass:
+
+- its signature matches the public key built into your copy of ClaudeHop;
+- it is the version that was offered, and newer than the one you run;
+- on macOS, its bundle identifier is ClaudeHop's and `codesign --verify` shows the bundle is intact.
+
+The update replaces the whole install: `ClaudeHop.app` on macOS, `~/.local/lib/claudehop` on Linux, `%LOCALAPPDATA%\Programs\ClaudeHop` on Windows. On Windows the tray quits, a small PowerShell script swaps the folder once the files are free, and the tray reopens. Copies run from a source build (`.build/`) don't update themselves.
+
+ClaudeHop downloads releases without signing in to GitHub, so the repository must be public for updates to work.
 
 ## How it works
 
@@ -205,10 +229,13 @@ Quitting and launching Claude is platform-specific, behind the `ClaudeAppControl
 ### Releasing
 
 ```bash
-./scripts/release.sh 1.2.0 notes.md
+./scripts/release.sh 1.2.0 notes.md   # sets the version, runs the tests, commits and tags v1.2.0
+git push origin HEAD v1.2.0           # starts the release workflow
 ```
 
-The script runs the tests, builds, signs the release with a key stored in the login Keychain, and creates a GitHub Release. Keep that key safe: without it, existing installs can no longer verify and receive updates.
+`release.sh` builds nothing and pushes nothing. Pushing the tag starts `.github/workflows/release.yml`, which builds the three packages, signs each one with the `UPDATE_SIGNING_KEY` secret and creates the GitHub Release, using the tag's message as the release notes. Running the workflow by hand (**Actions ▸ Release ▸ Run workflow**) is a dry run: it builds and signs, uploads the packages as artifacts, and creates no release.
+
+The signing key is created once with `scripts/update-signing-key.sh generate`. It writes the public key to `Resources/UpdatePublicKey.txt` (built into every package) and prints the command that stores the private key as the secret. Keep a backup of the private key: without it, installed copies can no longer verify and receive updates.
 
 ## Contributing
 

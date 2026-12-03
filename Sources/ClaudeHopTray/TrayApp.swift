@@ -9,7 +9,7 @@ import WinSDK
 // core (ProfileStore, AccountSwitcher) như bản macOS.
 @MainActor
 final class TrayApp: WindowHandler {
-    private static let className = "ClaudeHopTrayWindow"
+    private static let className = WindowsUpdater.trayWindowClass
     private static let callbackMessage = Win32.WM_APP + 1
     private static let iconID: UINT = 1
 
@@ -22,7 +22,13 @@ final class TrayApp: WindowHandler {
         case showDataFolder
         case about
         case quit
+        case checkForUpdates
+        case installUpdate
+        case autoUpdateCheck
     }
+    // Timer kiểm tra cập nhật: lần đầu sau 1 phút, sau đó mỗi giờ (UpdateState quyết mỗi ngày một lần).
+    private static let updateTimerID: UINT_PTR = 2
+    private static let NIN_BALLOONUSERCLICK: UInt16 = 0x0405
     private static let profileBase = 1000
     // Settings ▸ Language: languageBase + vị trí trong LanguagePreference.allCases.
     private static let languageBase = 200
@@ -33,6 +39,10 @@ final class TrayApp: WindowHandler {
     private var taskbarCreatedMessage: UINT = 0
     private var menuProfiles: [Foundation.UUID] = []
     private var accountsWindow: AccountsWindow?
+    // Bản mới tìm thấy (hiện mục "Update to …" trên menu) và trạng thái đang cài.
+    private var availableRelease: SoftwareUpdate.Release?
+    private var isCheckingForUpdates = false
+    private var isUpdating = false
 
     init(store: ProfileStore, app: ClaudeAppController) {
         self.store = store
@@ -60,6 +70,7 @@ final class TrayApp: WindowHandler {
         Dialog.owner = hwnd
         taskbarCreatedMessage = RegisterWindowMessageW(wide("TaskbarCreated"))
         _ = SetTimer(hwnd, MainQueuePump.timerID, 30, nil)
+        _ = SetTimer(hwnd, Self.updateTimerID, 60_000, nil)
         addIcon()
         WindowsLog.write("tray: started, Claude data \(ClaudeDesktop.dataDirectory.path), ClaudeHop data \(store.rootDirectory.path)")
     }
@@ -74,12 +85,18 @@ final class TrayApp: WindowHandler {
         data.uFlags = Win32.NIF_MESSAGE | Win32.NIF_ICON | Win32.NIF_TIP
         data.uCallbackMessage = Self.callbackMessage
         data.hIcon = AppIcon.small
-        let tip = Array(tooltip().utf16.prefix(127)) + [0]
-        withUnsafeMutableBytes(of: &data.szTip) { raw in
-            let buffer = raw.bindMemory(to: WCHAR.self)
-            for (index, unit) in tip.enumerated() where index < buffer.count { buffer[index] = unit }
-        }
+        copyWide(tooltip(), into: &data.szTip)
         return data
+    }
+
+    // Chép chuỗi vào mảng WCHAR cố định của NOTIFYICONDATAW (cắt bớt, luôn kết thúc bằng 0).
+    private func copyWide<T>(_ text: String, into field: inout T) {
+        withUnsafeMutableBytes(of: &field) { raw in
+            let buffer = raw.bindMemory(to: WCHAR.self)
+            guard !buffer.isEmpty else { return }
+            let units = Array(text.utf16.prefix(buffer.count - 1)) + [0]
+            for (index, unit) in units.enumerated() { buffer[index] = unit }
+        }
     }
 
     private func addIcon() {
@@ -100,6 +117,7 @@ final class TrayApp: WindowHandler {
     }
 
     private func tooltip() -> String {
+        if isUpdating { return "ClaudeHop\n" + L("Updating…") }
         if switcher.isBusy { return "ClaudeHop\n" + L("Switching account…") }
         guard let line = statusLine() else { return "ClaudeHop" }
         return "ClaudeHop\n" + line
@@ -123,9 +141,15 @@ final class TrayApp: WindowHandler {
         case Win32.WM_TIMER where wParam == WPARAM(MainQueuePump.timerID):
             MainQueuePump.drain()
             return 0
+        case Win32.WM_TIMER where wParam == WPARAM(Self.updateTimerID):
+            _ = SetTimer(hwnd, Self.updateTimerID, 3_600_000, nil)
+            autoCheckForUpdates()
+            return 0
         case Self.callbackMessage:
             let event = UINT(loWord(lParam))
-            if event == Win32.WM_LBUTTONUP || event == Win32.WM_RBUTTONUP || event == Win32.WM_CONTEXTMENU {
+            if loWord(lParam) == Self.NIN_BALLOONUSERCLICK {
+                showPendingUpdate()
+            } else if event == Win32.WM_LBUTTONUP || event == Win32.WM_RBUTTONUP || event == Win32.WM_CONTEXTMENU {
                 showMenu()
             }
             return 0
@@ -154,6 +178,11 @@ final class TrayApp: WindowHandler {
         let current = switcher.currentProfile
         let currentUUID = ClaudeDesktop.currentAccountUUID()
 
+        if let release = availableRelease {
+            append(menu, String(format: L("Update to %@…"), release.version), id: Command.installUpdate.rawValue,
+                   flags: isUpdating ? Win32.MF_GRAYED : Win32.MF_DEFAULT)
+            appendSeparator(menu)
+        }
         if let line = statusLine() { append(menu, line, flags: Win32.MF_GRAYED) }
         appendSeparator(menu)
 
@@ -183,9 +212,13 @@ final class TrayApp: WindowHandler {
             }
             append(settings, L("Launch at Login"), id: Command.launchAtLogin.rawValue,
                    flags: LaunchAtLogin.isEnabled ? Win32.MF_CHECKED : 0)
+            append(settings, L("Check for Updates Automatically"), id: Command.autoUpdateCheck.rawValue,
+                   flags: UpdateState.load().autoCheck ? Win32.MF_CHECKED : 0)
             append(settings, L("Show Data Folder"), id: Command.showDataFolder.rawValue)
             _ = AppendMenuW(menu, Win32.MF_POPUP, UINT_PTR(UInt(bitPattern: Int(bitPattern: settings))), wide(L("Settings")))
         }
+        append(menu, L("Check for Updates…"), id: Command.checkForUpdates.rawValue,
+               flags: isUpdating || isCheckingForUpdates ? Win32.MF_GRAYED : 0)
         append(menu, L("About"), id: Command.about.rawValue)
         append(menu, L("Quit"), id: Command.quit.rawValue)
 
@@ -254,6 +287,14 @@ final class TrayApp: WindowHandler {
             Dialog.message(credits, title: L("About ClaudeHop"), flags: Win32.MB_OK | Win32.MB_ICONINFORMATION)
         case .quit:
             quit()
+        case .checkForUpdates:
+            checkForUpdatesManually()
+        case .installUpdate:
+            showPendingUpdate()
+        case .autoUpdateCheck:
+            var state = UpdateState.load()
+            state.autoCheck.toggle()
+            state.save()
         case nil:
             break
         }
@@ -339,6 +380,130 @@ final class TrayApp: WindowHandler {
             L("Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs.")
         ) else { return }
         run { try await self.switcher.setSessionMaster(nil) }
+    }
+
+    // MARK: - Updates
+
+    // Mỗi giờ: tới lịch (mỗi ngày một lần, lỗi thì 6 giờ sau) thì hỏi GitHub; có bản mới thì hiện mục
+    // trên menu và báo bằng bong bóng một lần cho mỗi version. Chỉ cài khi người dùng đồng ý.
+    private func autoCheckForUpdates() {
+        guard !isCheckingForUpdates, !isUpdating, UpdateState.load().isDue() else { return }
+        checkForUpdates { [weak self] outcome in
+            guard let self, case .update(let release) = outcome else { return }
+            var state = UpdateState.load()
+            guard state.lastNotifiedVersion != release.version else { return }
+            state.lastNotifiedVersion = release.version
+            state.save()
+            self.showBalloon(title: String(format: L("ClaudeHop %@ is available"), release.version),
+                             text: L("Click to see what's new and update."))
+        }
+    }
+
+    private func checkForUpdatesManually() {
+        checkForUpdates { [weak self] outcome in
+            guard let self else { return }
+            switch outcome {
+            case .upToDate(let version):
+                Dialog.message(String(format: L("Version %@ is the newest version."), version),
+                               title: L("ClaudeHop is up to date"), flags: Win32.MB_OK | Win32.MB_ICONINFORMATION)
+            case .failed(let reason):
+                Dialog.message(reason, title: L("Couldn't check for updates"), flags: Win32.MB_OK | Win32.MB_ICONWARNING)
+            case .update(let release):
+                self.presentUpdate(release)
+            }
+        }
+    }
+
+    private func checkForUpdates(_ done: @escaping @MainActor (SoftwareUpdate.Outcome) -> Void) {
+        guard !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        Task { @MainActor in
+            let outcome = await SoftwareUpdate.check(repository: BuildInfo.updateRepository, currentVersion: BuildInfo.version)
+            self.isCheckingForUpdates = false
+            var state = UpdateState.load()
+            state.record(outcome)
+            state.save()
+            WindowsLog.write("tray: update check \(outcome)")
+            switch outcome {
+            case .update(let release): self.availableRelease = release
+            case .upToDate: self.availableRelease = nil
+            case .failed: break
+            }
+            done(outcome)
+        }
+    }
+
+    private func showPendingUpdate() {
+        if let availableRelease { presentUpdate(availableRelease) } else { checkForUpdatesManually() }
+    }
+
+    // Lý do không tự cài được (nil = cài được): bản build không có khoá, release thiếu gói/chữ ký, hoặc
+    // không phải bản cài từ gói release (vd chạy trong .build).
+    private func installBlocker(_ release: SoftwareUpdate.Release) -> Error? {
+        guard let installer = UpdateInstaller.forRunningBuild() else { return SoftwareUpdate.Failure.notConfigured }
+        guard release.hasSignedPackage else { return SoftwareUpdate.Failure.missingPackage }
+        do { try installer.checkInstallable() } catch { return error }
+        return nil
+    }
+
+    private func presentUpdate(_ release: SoftwareUpdate.Release) {
+        let title = String(format: L("ClaudeHop %@ is available"), release.version)
+        var text = String(format: L("You have version %@."), BuildInfo.version)
+        if let notes = release.notes { text += "\n\n" + notes }
+        if let blocker = installBlocker(release) {
+            text += "\n\n" + L("This update can't be installed automatically. Download it from the release page.")
+                + "\n(" + blocker.localizedDescription + ")\n\n" + L("Open the release page?")
+            if Dialog.message(text, title: title, flags: Win32.MB_OKCANCEL | Win32.MB_ICONINFORMATION) == Win32.IDOK_RESULT {
+                openPage(release.pageURL)
+            }
+            return
+        }
+        text += "\n\n" + L("Install it now? ClaudeHop restarts when the update is done.")
+        if Dialog.message(text, title: title, flags: Win32.MB_YESNO | Win32.MB_ICONQUESTION) == Win32.IDYES_RESULT {
+            install(release)
+        }
+    }
+
+    private func install(_ release: SoftwareUpdate.Release) {
+        // Không thay file giữa lúc đang đổi tài khoản (Claude đang tắt, file đang được chép).
+        guard !switcher.isBusy, !isUpdating else {
+            Dialog.message(L("Wait until the account switch finishes, then try again."), flags: Win32.MB_OK | Win32.MB_ICONWARNING)
+            return
+        }
+        guard let installer = UpdateInstaller.forRunningBuild() else { return }
+        isUpdating = true
+        updateIcon()
+        Task { @MainActor in
+            do {
+                let staged = try await installer.prepare(release)
+                try WindowsUpdater.launchSwap(installDirectory: installer.installDirectory, staged: staged,
+                                              waitFor: [], relaunchTray: true)
+                WindowsLog.write("tray: installing \(release.version), quitting so the files can be replaced")
+                self.quit()
+            } catch {
+                self.isUpdating = false
+                self.updateIcon()
+                WindowsLog.write("tray: update failed: \(error)")
+                let text = error.localizedDescription + "\n\n" + L("Open the release page?")
+                if Dialog.message(text, title: L("Update failed"), flags: Win32.MB_OKCANCEL | Win32.MB_ICONWARNING) == Win32.IDOK_RESULT {
+                    self.openPage(release.pageURL)
+                }
+            }
+        }
+    }
+
+    private func openPage(_ url: URL) {
+        _ = ShellExecuteW(nil, wide("open"), wide(url.absoluteString), nil, nil, Win32.SW_SHOWNORMAL)
+    }
+
+    // Bong bóng thông báo của icon khay; bấm vào thì hiện hộp thoại cập nhật (NIN_BALLOONUSERCLICK).
+    private func showBalloon(title: String, text: String) {
+        var data = notifyData()
+        data.uFlags = Win32.NIF_INFO
+        data.dwInfoFlags = 0x1 // NIIF_INFO
+        copyWide(text, into: &data.szInfo)
+        copyWide(title, into: &data.szInfoTitle)
+        _ = Shell_NotifyIconW(Win32.NIM_MODIFY, &data)
     }
 
     private func quit() {
