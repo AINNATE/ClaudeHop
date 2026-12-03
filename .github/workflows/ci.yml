@@ -20,7 +20,9 @@ permissions:
 jobs:
   macos:
     name: macOS
-    runs-on: macos-latest
+    # macos-latest (arm64) liên tục báo "not acquired … capacity constraints" (12/2026); bản Intel
+    # cùng image macOS 26 / Xcode.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
