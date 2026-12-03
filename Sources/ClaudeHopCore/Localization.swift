@@ -20,7 +20,10 @@ public enum AppLanguage: String, CaseIterable, Sendable {
     }
 }
 
-public final class Localization: @unchecked Sendable {
+// NSObject: NotificationCenter của swift-corelibs-foundation (Linux/Windows) chỉ lọc observer theo
+// `object:` khi object là NSObject, nên observer đăng ký với `object: Localization.shared` sẽ không
+// nhận được thông báo nếu đây là class Swift thuần.
+public final class Localization: NSObject, @unchecked Sendable {
     public static let shared = Localization()
 
     // Gửi sau khi đổi ngôn ngữ để giao diện đang mở vẽ lại chữ (object là Localization vừa đổi).
@@ -38,6 +41,7 @@ public final class Localization: @unchecked Sendable {
     public init(defaults: UserDefaults = .standard, resourceDirectories: [URL]? = nil) {
         self.defaults = defaults
         self.resourceDirectories = resourceDirectories ?? Self.defaultResourceDirectories()
+        super.init()
     }
 
     // Lưu theo từng máy (UserDefaults), mặc định English bất kể ngôn ngữ hệ thống.
