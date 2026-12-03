@@ -181,9 +181,9 @@ Cần Swift for Windows và Visual Studio Build Tools (VC tools + Windows SDK):
 ```powershell
 winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--wait --quiet --norestart --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621"
 winget install --id Swift.Toolchain -e
-.\scripts\windows\test.ps1                # test core + Windows trên thư mục dữ liệu giả trong %TEMP%
-.\scripts\windows\test.ps1 -Integration   # thêm: mở / thoát Claude Desktop thật trên thư mục giả
-.\scripts\windows\build.ps1               # build release + build\windows\ClaudeHop-windows-x64.zip
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\test.ps1                # test core + Windows trên thư mục dữ liệu giả trong %TEMP%
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\test.ps1 -Integration   # thêm: mở / thoát Claude Desktop thật trên thư mục giả
+powershell -ExecutionPolicy Bypass -File .\scripts\windows\build.ps1               # build release + build\windows\ClaudeHop-windows-x64.zip
 ```
 
 Zip kèm runtime Swift nên chạy được trên máy chưa cài Swift. Tray đọc bản dịch ở `Resources\vi.lproj` cạnh exe; icon `ClaudeHop.ico` và `ClaudeHopTray.manifest` (giao diện Common Controls v6) cũng nằm cạnh exe. Chưa có tự cập nhật trên Windows.

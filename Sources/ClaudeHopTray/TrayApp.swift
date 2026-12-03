@@ -29,10 +29,10 @@ final class TrayApp: WindowHandler {
     let switcher: AccountSwitcher
     private var hwnd: HWND?
     private var taskbarCreatedMessage: UINT = 0
-    private var menuProfiles: [UUID] = []
+    private var menuProfiles: [Foundation.UUID] = []
     private var accountsWindow: AccountsWindow?
 
-    init(store: ProfileStore = .shared, app: ClaudeAppController = WindowsClaudeApp()) {
+    init(store: ProfileStore, app: ClaudeAppController) {
         self.store = store
         self.switcher = AccountSwitcher(store: store, app: app, confirmForceQuit: {
             Dialog.ask(
