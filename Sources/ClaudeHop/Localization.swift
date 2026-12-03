@@ -5,14 +5,14 @@ import Foundation
 // `<lang>.lproj/Localizable.strings` (key là bản tiếng Anh) bằng parser riêng, không qua
 // NSLocalizedString/Bundle vốn luôn chọn theo ngôn ngữ của hệ điều hành.
 
-enum AppLanguage: String, CaseIterable, Sendable {
+public enum AppLanguage: String, CaseIterable, Sendable {
     case english = "en"
     case vietnamese = "vi"
 
-    static let `default`: AppLanguage = .english
+    public static let `default`: AppLanguage = .english
 
     // Tên hiển thị bằng chính ngôn ngữ đó, không dịch, để ai cũng nhận ra ngôn ngữ của mình.
-    var nativeName: String {
+    public var nativeName: String {
         switch self {
         case .english: return "English"
         case .vietnamese: return "Tiếng Việt"
@@ -20,14 +20,14 @@ enum AppLanguage: String, CaseIterable, Sendable {
     }
 }
 
-final class Localization: @unchecked Sendable {
-    static let shared = Localization()
+public final class Localization: @unchecked Sendable {
+    public static let shared = Localization()
 
     // Gửi sau khi đổi ngôn ngữ để giao diện đang mở vẽ lại chữ (object là Localization vừa đổi).
-    static let languageDidChangeNotification = Notification.Name("ClaudeHopLanguageDidChange")
-    static let languageKey = "appLanguage"
+    public static let languageDidChangeNotification = Notification.Name("ClaudeHopLanguageDidChange")
+    public static let languageKey = "appLanguage"
     // Thư mục chứa các `<lang>.lproj`, dùng cho bản Linux/Windows và khi chạy từ `swift run`.
-    static let resourcesEnvironmentKey = "CLAUDEHOP_RESOURCES_DIR"
+    public static let resourcesEnvironmentKey = "CLAUDEHOP_RESOURCES_DIR"
 
     private let defaults: UserDefaults
     private let resourceDirectories: [URL]
@@ -35,13 +35,13 @@ final class Localization: @unchecked Sendable {
     private var cachedLanguage: AppLanguage?
     private var tables: [AppLanguage: [String: String]] = [:]
 
-    init(defaults: UserDefaults = .standard, resourceDirectories: [URL]? = nil) {
+    public init(defaults: UserDefaults = .standard, resourceDirectories: [URL]? = nil) {
         self.defaults = defaults
         self.resourceDirectories = resourceDirectories ?? Self.defaultResourceDirectories()
     }
 
     // Lưu theo từng máy (UserDefaults), mặc định English bất kể ngôn ngữ hệ thống.
-    var language: AppLanguage {
+    public var language: AppLanguage {
         get {
             lock.lock(); defer { lock.unlock() }
             if let cachedLanguage { return cachedLanguage }
@@ -64,23 +64,23 @@ final class Localization: @unchecked Sendable {
     }
 
     // Locale cho định dạng ngày giờ khớp ngôn ngữ đã chọn, giữ vùng (region) của hệ thống.
-    var locale: Locale {
+    public var locale: Locale {
         var identifier = language.rawValue
         if let region = Locale.current.region?.identifier { identifier += "_" + region }
         return Locale(identifier: identifier)
     }
 
-    func string(_ key: String) -> String {
+    public func string(_ key: String) -> String {
         string(key, in: language)
     }
 
     // Thiếu bản dịch thì trả về chính key (bản tiếng Anh).
-    func string(_ key: String, in language: AppLanguage) -> String {
+    public func string(_ key: String, in language: AppLanguage) -> String {
         guard language != .english else { return key }
         return table(for: language)[key] ?? key
     }
 
-    func table(for language: AppLanguage) -> [String: String] {
+    public func table(for language: AppLanguage) -> [String: String] {
         lock.lock(); defer { lock.unlock() }
         if let table = tables[language] { return table }
         let table = Self.loadTable(language: language, from: resourceDirectories)
@@ -119,7 +119,7 @@ final class Localization: @unchecked Sendable {
 
     // Parser cho định dạng .strings: `"key" = "value";`, comment `/* */` và `//`,
     // escape \" \\ \n \t \r \0 và \Uxxxx / \uxxxx. Dòng hỏng thì bỏ qua phần còn lại.
-    static func parseStrings(_ text: String) -> [String: String] {
+    public static func parseStrings(_ text: String) -> [String: String] {
         var result: [String: String] = [:]
         var scanner = StringsScanner(Array(text.unicodeScalars))
         while true {
@@ -138,7 +138,7 @@ final class Localization: @unchecked Sendable {
     }
 
     // Giải escape của literal (dùng chung cho .strings và test quét chuỗi trong mã Swift).
-    static func unescape(_ body: String) -> String {
+    public static func unescape(_ body: String) -> String {
         var scanner = StringsScanner(Array(("\"" + body + "\"").unicodeScalars))
         return scanner.quotedString() ?? body
     }
@@ -213,7 +213,8 @@ private struct StringsScanner {
     }
 }
 
-// Chuỗi hiển thị theo ngôn ngữ đang chọn; key là bản tiếng Anh.
+// Chuỗi hiển thị theo ngôn ngữ đang chọn; key là bản tiếng Anh. Phần public (AppLanguage,
+// Localization) để app/CLI/tray gọi được khi file này nằm trong module ClaudeHopCore.
 func L(_ key: String) -> String {
     Localization.shared.string(key)
 }

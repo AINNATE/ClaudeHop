@@ -146,7 +146,8 @@ final class LocalizationTests: XCTestCase {
 
     private static func keysUsedInSources() throws -> Set<String> {
         let literal = try NSRegularExpression(pattern: #"\bL\("((?:[^"\\]|\\.)*)"\)"#)
-        let anyCall = try NSRegularExpression(pattern: #"\bL\("#)
+        // L( không theo sau bởi literal: bỏ qua phần khai báo `func L(_ key` và lời gọi chuyển tiếp `L(key)`.
+        let nonLiteral = try NSRegularExpression(pattern: #"\bL\((?!"|_ key|key\))"#)
         var keys = Set<String>()
         let files = FileManager.default.enumerator(at: sourcesDirectory, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }
@@ -156,8 +157,8 @@ final class LocalizationTests: XCTestCase {
             let range = NSRange(text.startIndex..., in: text)
             let matches = literal.matches(in: text, range: range)
             // L() với đối số không phải literal thì không kiểm tra được bản dịch.
-            XCTAssertEqual(anyCall.numberOfMatches(in: text, range: range) - (text.contains("func L(_ key: String)") ? 1 : 0),
-                           matches.count, "\(file.lastPathComponent) calls L() with a non-literal argument")
+            XCTAssertEqual(nonLiteral.numberOfMatches(in: text, range: range), 0,
+                           "\(file.lastPathComponent) calls L() with a non-literal argument")
             for match in matches {
                 keys.insert(Localization.unescape((text as NSString).substring(with: match.range(at: 1))))
             }
