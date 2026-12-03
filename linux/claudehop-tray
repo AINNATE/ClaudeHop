@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+# ClaudeHop tray cho Linux: icon AppIndicator/StatusNotifier, lớp mỏng gọi CLI `claudehop`.
+# Mọi việc (lưu/đổi tài khoản, đồng bộ) do CLI làm qua ClaudeHopCore; tray chỉ đọc
+# `claudehop status --json`, dựng menu và chạy lệnh tương ứng.
+#
+# Cần: python3-gi, gir1.2-gtk-3.0 và gir1.2-ayatanaappindicator3-0.1 (hoặc gir1.2-appindicator3-0.1),
+# cùng một panel hiện được icon StatusNotifier (XFCE: plugin "Status Notifier"/systray mới; GNOME:
+# extension AppIndicator).
+import json
+import locale
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+
+
+# MARK: - Bản dịch: dùng chung vi.lproj/Localizable.strings với CLI và app macOS (key = tiếng Anh).
+
+def _language():
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(name, "")
+        if value:
+            return value.split(":")[0].split(".")[0].split("_")[0].lower()
+    lang = locale.getlocale()[0] or ""
+    return lang.split("_")[0].lower()
+
+
+def _load_strings():
+    lang = _language()
+    if not lang or lang == "en":
+        return {}
+    path = os.path.join(HERE, lang + ".lproj", "Localizable.strings")
+    if not os.path.exists(path):
+        return {}
+    text = open(path, encoding="utf-8").read()
+    table = {}
+    unescape = lambda s: re.sub(r'\\(.)', lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), s)
+    for key, value in re.findall(r'^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";', text, re.M):
+        table[unescape(key)] = unescape(value)
+    return table
+
+
+STRINGS = _load_strings()
+
+
+def L(key, *args):
+    """Chuỗi dịch; %@ / %d được thay lần lượt bằng args (như String(format:) bên Swift)."""
+    text = STRINGS.get(key, key)
+    for arg in args:
+        text = re.sub(r"%[@d]", lambda _m, a=str(arg): a, text, count=1)
+    return text
+
+
+# MARK: - GTK + AppIndicator
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+    try:
+        gi.require_version("AyatanaAppIndicator3", "0.1")
+        from gi.repository import AyatanaAppIndicator3 as AppIndicator
+    except (ValueError, ImportError):
+        gi.require_version("AppIndicator3", "0.1")
+        from gi.repository import AppIndicator3 as AppIndicator
+except (ImportError, ValueError) as error:
+    sys.stderr.write(
+        "claudehop-tray: missing GTK/AppIndicator bindings (%s).\n"
+        "Install them, for example on Debian/Kali/Ubuntu:\n"
+        "  sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1\n" % error
+    )
+    sys.exit(1)
+
+
+def find_cli():
+    for candidate in (os.environ.get("CLAUDEHOP_BIN"), os.path.join(HERE, "claudehop"), shutil.which("claudehop")):
+        if candidate and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+class Tray:
+    def __init__(self, cli):
+        self.cli = cli
+        self.state = None
+        self.state_key = None
+        self.busy = False
+        icon_dir = os.path.join(HERE, "icons")
+        self.indicator = AppIndicator.Indicator.new("claudehop", "claudehop", AppIndicator.IndicatorCategory.APPLICATION_STATUS)
+        if os.path.isdir(icon_dir):
+            self.indicator.set_icon_theme_path(icon_dir)
+        self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        self.indicator.set_title("ClaudeHop")
+        self.refresh()
+        # Cập nhật tên tài khoản khi người dùng đăng nhập/đăng xuất ngay trong Claude.
+        GLib.timeout_add_seconds(5, self._tick)
+
+    # MARK: Trạng thái
+
+    def _tick(self):
+        if not self.busy:
+            self.refresh()
+        return True
+
+    def refresh(self):
+        code, out, err = self.run_cli(["status", "--json"])
+        state = None
+        if code == 0:
+            try:
+                state = json.loads(out)
+            except ValueError:
+                state = None
+        key = json.dumps(state, sort_keys=True)
+        if key != self.state_key or self.state is None:
+            self.state = state
+            self.state_key = key
+            self.rebuild()
+
+    def run_cli(self, arguments):
+        try:
+            done = subprocess.run([self.cli] + arguments, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return done.returncode, done.stdout, done.stderr
+        except OSError as error:
+            return 1, "", str(error)
+
+    def profiles(self):
+        return (self.state or {}).get("profiles", [])
+
+    def current(self):
+        return next((p for p in self.profiles() if p.get("isCurrent")), None)
+
+    # MARK: Menu
+
+    def rebuild(self):
+        menu = Gtk.Menu()
+        state = self.state
+        current = self.current()
+
+        if self.busy:
+            header = L("Switching account…")
+        elif state is None:
+            header = L("ClaudeHop")
+        elif current:
+            header = L("Signed in: %@", current["name"])
+        elif state.get("currentAccount"):
+            header = L("Signed in: unsaved account (%@)", state["currentAccount"][:8])
+        else:
+            header = L("Claude: not signed in")
+        self.add_item(menu, header, None, sensitive=False)
+        self.indicator.set_label(L("Switching…") if self.busy else (current["name"] if current else ""), "")
+        menu.append(Gtk.SeparatorMenuItem())
+
+        if state is None:
+            self.add_item(menu, L("claudehop is not working. Run \"claudehop status\" in a terminal to see why."), None, sensitive=False)
+        elif not self.profiles():
+            self.add_item(menu, L("No saved accounts yet"), None, sensitive=False)
+        for profile in self.profiles():
+            title = L("%@ (master)", profile["name"]) if profile.get("isMaster") else profile["name"]
+            item = Gtk.CheckMenuItem(label=title)
+            item.set_draw_as_radio(True)
+            item.set_active(bool(profile.get("isCurrent")))
+            item.set_sensitive(not self.busy)
+            item.connect("activate", self.on_switch, profile)
+            menu.append(item)
+        menu.append(Gtk.SeparatorMenuItem())
+
+        if state and state.get("currentAccount"):
+            title = L("Rename Current Account…") if current else L("Save Current Account…")
+            self.add_item(menu, title, self.on_save, sensitive=not self.busy)
+        self.add_item(menu, L("Add Account…"), self.on_add, sensitive=not self.busy)
+
+        if self.profiles():
+            menu.append(self.master_menu())
+            menu.append(self.sync_options_menu())
+            self.add_item(menu, L("Sync Now"), self.on_sync, sensitive=not self.busy and bool(state.get("master")))
+        menu.append(Gtk.SeparatorMenuItem())
+
+        if state:
+            self.add_item(menu, L("Show Data Folder"), lambda _i: self.open_folder(state["claudeHopDirectory"]))
+        self.add_item(menu, L("Quit ClaudeHop"), lambda _i: Gtk.main_quit())
+        menu.show_all()
+        self.indicator.set_menu(menu)
+
+    def add_item(self, menu, title, handler, sensitive=True):
+        item = Gtk.MenuItem(label=title)
+        item.set_sensitive(sensitive and (handler is not None))
+        if handler:
+            item.connect("activate", handler)
+        menu.append(item)
+        return item
+
+    def master_menu(self):
+        root = Gtk.MenuItem(label=L("Master Account"))
+        sub = Gtk.Menu()
+        for profile in self.profiles():
+            item = Gtk.CheckMenuItem(label=profile["name"])
+            item.set_draw_as_radio(True)
+            item.set_active(bool(profile.get("isMaster")))
+            item.set_sensitive(not self.busy and not profile.get("isMaster"))
+            item.connect("activate", self.on_master, profile)
+            sub.append(item)
+        sub.append(Gtk.SeparatorMenuItem())
+        stop = self.add_item(sub, L("Stop Session Sync…"), self.on_stop_sync)
+        stop.set_sensitive(not self.busy and bool((self.state or {}).get("master")))
+        root.set_submenu(sub)
+        root.set_sensitive(not self.busy)
+        return root
+
+    def sync_options_menu(self):
+        root = Gtk.MenuItem(label=L("What Each Account Syncs"))
+        sub = Gtk.Menu()
+        others = [p for p in self.profiles() if not p.get("isMaster")]
+        if not (self.state or {}).get("master") or not others:
+            self.add_item(sub, L("Pick a master account first"), None, sensitive=False)
+        for profile in others:
+            account = Gtk.MenuItem(label=profile["name"])
+            options = Gtk.Menu()
+            for key, title in (("sessions", L("Sessions")), ("sidebar", L("Sections")), ("settings", L("Settings"))):
+                item = Gtk.CheckMenuItem(label=title)
+                item.set_active(bool(profile.get("sync", {}).get(key, True)))
+                item.connect("toggled", self.on_sync_option, profile, key)
+                options.append(item)
+            account.set_submenu(options)
+            sub.append(account)
+        root.set_submenu(sub)
+        root.set_sensitive(not self.busy)
+        return root
+
+    # MARK: Hành động
+
+    def on_switch(self, item, profile):
+        if not item.get_active() or profile.get("isCurrent"):
+            # Bấm vào tài khoản đang dùng: giữ dấu chọn, không làm gì.
+            if profile.get("isCurrent") and not item.get_active():
+                self.rebuild()
+            return
+        self.run_async(["switch", profile["id"]])
+
+    def on_save(self, _item):
+        current = self.current()
+        name = self.ask_name(
+            L("Rename Current Account") if current else L("Save Current Account"),
+            L("Give this Claude account a name (for example: Personal, Work)."),
+            current["name"] if current else "",
+        )
+        if name:
+            self.run_async(["save", "--", name])
+
+    def on_add(self, _item):
+        if self.confirm(L("Add another Claude account"),
+                        L("Claude Desktop will restart on the sign-in screen. Your current account is saved first, so you can switch back at any time. After signing in, choose \"Save Current Account…\" in this menu."),
+                        L("Continue")):
+            self.run_async(["add"])
+
+    def on_master(self, item, profile):
+        if not item.get_active() or profile.get("isMaster"):
+            return
+        if self.confirm(L("Sync from \"%@\"?", profile["name"]),
+                        L("This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it under \"What Each Account Syncs\". Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs."),
+                        L("Sync")):
+            self.run_async(["master", profile["id"]])
+        else:
+            self.rebuild()
+
+    def on_stop_sync(self, _item):
+        if self.confirm(L("Stop syncing sessions?"),
+                        L("Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs."),
+                        L("Stop Sync")):
+            self.run_async(["master", "--none"])
+
+    def on_sync_option(self, item, profile, key):
+        value = "on" if item.get_active() else "off"
+        code, _out, err = self.run_cli(["sync-options", profile["id"], "--" + key, value])
+        if code != 0:
+            self.show_error(err.strip())
+        self.refresh()
+
+    def on_sync(self, _item):
+        self.run_async(["sync"])
+
+    def open_folder(self, path):
+        opener = shutil.which("xdg-open") or shutil.which("gio")
+        if opener:
+            subprocess.Popen([opener] + (["open"] if opener.endswith("gio") else []) + [path],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # Chạy lệnh CLI ở thread riêng để menu không treo trong lúc Claude thoát/mở lại.
+    def run_async(self, arguments):
+        if self.busy:
+            return
+        self.busy = True
+        self.rebuild()
+
+        def work():
+            code, out, err = self.run_cli(arguments)
+            GLib.idle_add(self.finish, arguments, code, out, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish(self, arguments, code, _out, err):
+        self.busy = False
+        if code == 3 and "--force" not in arguments:
+            # Claude không chịu thoát: hỏi như bản macOS rồi chạy lại với --force.
+            if self.confirm(L("Claude Desktop is still running"),
+                            L("It may be waiting for a dialog or finishing a task. Force quit it to continue switching?"),
+                            L("Force Quit")):
+                self.run_async(arguments + ["--force"])
+                return False
+        elif code != 0 and "Cancelled" not in err:
+            self.show_error(err.strip() or L("ClaudeHop"))
+        self.state_key = None
+        self.refresh()
+        return False
+
+    # MARK: Hộp thoại
+
+    def confirm(self, title, message, ok):
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text=title, secondary_text=message)
+        dialog.add_buttons(L("Cancel"), Gtk.ResponseType.CANCEL, ok, Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        dialog.set_keep_above(True)
+        response = dialog.run()
+        dialog.destroy()
+        return response == Gtk.ResponseType.OK
+
+    def ask_name(self, title, message, default):
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.QUESTION, text=title, secondary_text=message)
+        dialog.add_buttons(L("Cancel"), Gtk.ResponseType.CANCEL, L("Save"), Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.OK)
+        entry = Gtk.Entry()
+        entry.set_text(default)
+        entry.set_placeholder_text(L("Account name"))
+        entry.set_activates_default(True)
+        dialog.get_message_area().pack_end(entry, False, False, 0)
+        dialog.set_keep_above(True)
+        dialog.show_all()
+        response = dialog.run()
+        name = entry.get_text().strip()
+        dialog.destroy()
+        return name if response == Gtk.ResponseType.OK and name else None
+
+    def show_error(self, message):
+        dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.OK,
+                                   text=L("ClaudeHop"), secondary_text=message)
+        dialog.set_keep_above(True)
+        dialog.run()
+        dialog.destroy()
+
+
+def main():
+    cli = find_cli()
+    if not cli:
+        sys.stderr.write("claudehop-tray: can't find the claudehop CLI next to this script or on PATH.\n")
+        return 1
+    if "--check" in sys.argv:
+        # Kiểm tra cài đặt mà không mở tray (dùng cho install script, chạy qua SSH).
+        code = subprocess.run([cli, "status", "--json"], capture_output=True, text=True).returncode
+        print("claudehop-tray: GTK %d.%d, %s, CLI %s (status exit %d)" % (
+            Gtk.get_major_version(), Gtk.get_minor_version(), AppIndicator.__name__, cli, code))
+        return code
+    Tray(cli)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

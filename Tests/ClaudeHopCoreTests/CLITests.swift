@@ -182,11 +182,17 @@ final class CLITests: XCTestCase {
         let io = Capture()
         let cli = cli(store, app, io)
 
-        // Không trả lời (không có terminal): huỷ, không buộc tắt, không đổi gì.
+        // Không trả lời (không có terminal): huỷ với exit code 3, không buộc tắt, không đổi gì.
         var status = await cli.run(["switch", "A", "--no-launch"])
-        XCTAssertEqual(status, 1)
+        XCTAssertEqual(status, 3)
         XCTAssertFalse(app.events.contains("forceQuit"))
         XCTAssertEqual(ClaudeDesktop.currentAccountUUID(), "acc-b")
+
+        // Trả lời "không": huỷ bình thường (exit code 1).
+        io.answers = ["n"]
+        status = await cli.run(["switch", "A", "--no-launch"])
+        XCTAssertEqual(status, 1)
+        XCTAssertFalse(app.events.contains("forceQuit"))
 
         status = await cli.run(["switch", "A", "--no-launch", "--force"])
         XCTAssertEqual(status, 0, io.errors.joined())
@@ -203,5 +209,15 @@ final class CLITests: XCTestCase {
         let status = await cli.run(["sync", "--no-launch"])
         XCTAssertEqual(status, 0, io.errors.joined())
         XCTAssertTrue(store.profiles.isEmpty)
+    }
+}
+
+final class EnvironmentLocalizationTests: XCTestCase {
+    func testPreferredLanguagesFollowGettextOrder() {
+        XCTAssertEqual(EnvironmentLocalization.preferredLanguages(["LANG": "vi_VN.UTF-8"]), ["vi"])
+        XCTAssertEqual(EnvironmentLocalization.preferredLanguages(["LANGUAGE": "vi:en_US", "LANG": "en_US.UTF-8"]), ["vi", "en"])
+        XCTAssertEqual(EnvironmentLocalization.preferredLanguages(["LC_ALL": "C", "LANG": "vi_VN"]), [])
+        XCTAssertEqual(EnvironmentLocalization.preferredLanguages(["LC_MESSAGES": "vi_VN@euro", "LANG": "fr_FR"]), ["vi"])
+        XCTAssertEqual(EnvironmentLocalization.preferredLanguages([:]), [])
     }
 }

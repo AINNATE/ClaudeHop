@@ -36,6 +36,12 @@ public struct CLI {
         return readLine()
     }
 
+    // Trạng thái của một lần chạy: hỏi buộc tắt mà không có ai trả lời (chạy từ tray/script).
+    final class RunState {
+        var forceQuitUnanswered = false
+    }
+    private let state = RunState()
+
     public enum Failure: Error {
         case usage(String)
         case message(String)
@@ -50,8 +56,10 @@ public struct CLI {
         var named: [String: String] = [:]
     }
 
-    // Chạy một lệnh; trả về exit code (0 = thành công, 1 = lỗi, 2 = sai cú pháp).
+    // Chạy một lệnh; trả về exit code (0 = thành công, 1 = lỗi, 2 = sai cú pháp, 3 = Claude không
+    // chịu thoát và không hỏi được người dùng: chạy lại với --force để buộc tắt).
     public func run(_ arguments: [String]) async -> Int32 {
+        state.forceQuitUnanswered = false
         do {
             try await dispatch(arguments)
             return 0
@@ -63,10 +71,15 @@ public struct CLI {
             err(text)
             return 1
         } catch is CancellationError {
+            if state.forceQuitUnanswered {
+                err(L("Claude Desktop did not quit in time. Run the command again with --force to force quit it."))
+                return 3
+            }
             err(L("Cancelled."))
             return 1
         } catch {
-            err(error.localizedDescription)
+            // Lỗi từ core: trên Linux/Windows L() của core chưa theo LANG, tra lại bảng dịch ở đây.
+            err(L(error.localizedDescription))
             return 1
         }
     }
@@ -278,9 +291,13 @@ public struct CLI {
     private func makeSwitcher(_ options: Options) -> AccountSwitcher {
         let ask = self.ask
         let force = options.force
+        let state = self.state
         let switcher = AccountSwitcher(store: store, app: app) {
             if force { return true }
-            let answer = ask(L("Claude Desktop is still running. Force quit it to continue? [y/N]"))
+            guard let answer = ask(L("Claude Desktop is still running. Force quit it to continue? [y/N]")) else {
+                state.forceQuitUnanswered = true
+                return false
+            }
             return Self.isYes(answer)
         }
         switcher.allowsLaunch = options.launch
