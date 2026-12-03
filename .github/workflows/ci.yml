@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      # Tạm thời: chạy CI trên nhánh này để kiểm tra workflow trước khi gộp; bỏ dòng này trước khi gộp.
+      - claude/ci-1
+  pull_request:
+
+# Mỗi nhánh / PR chỉ giữ lần chạy mới nhất (Actions trả tiền theo phút). Trên main không huỷ,
+# để mỗi commit của main đều có kết quả.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Khoá cache theo phiên bản Swift: .build của compiler khác không dùng lại được.
+      - name: Swift version
+        id: swift
+        run: |
+          swift --version
+          echo "key=$(swift --version 2>&1 | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: macos-${{ steps.swift.outputs.key }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: macos-${{ steps.swift.outputs.key }}-
+
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Build app
+        run: ./scripts/build-app.sh
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: swift:6.1
+    steps:
+      # linux-smoke-test.sh cần pgrep/pkill (procps); python3 để kiểm tra cú pháp tray.
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends procps python3
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: linux-swift6.1-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: linux-swift6.1-
+
+      - name: Build
+        run: swift build
+
+      # test.sh trỏ CLAUDEHOP_CLAUDE_DATA_DIR sang thư mục giả.
+      - name: Test
+        run: ./scripts/test.sh
+
+      - name: Smoke test
+        run: ./scripts/linux-smoke-test.sh
+
+      - name: Check tray syntax
+        run: python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' linux/claudehop-tray
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: windows-swift6.4.3-${{ hashFiles('Package.swift', 'Package.resolved') }}
+          restore-keys: windows-swift6.4.3-
+
+      - name: Build
+        run: swift build
+
+      - name: Test
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\test.ps1
+
+      - name: Smoke test
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\smoke-test.ps1
+
+      - name: Tray test
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\tray-test.ps1

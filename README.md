@@ -4,6 +4,7 @@
 
 **Switch between multiple Claude Desktop accounts in one click, while sharing sessions, sidebar sections and settings across them.**
 
+[![CI](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml/badge.svg)](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![Swift](https://img.shields.io/badge/Swift-5.10%2B-orange)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)

@@ -35,6 +35,7 @@ swift build
 2. Keep each pull request focused on one change. Add or update tests for any behavior change.
 3. Make sure `./scripts/test.sh` passes and the app or CLI still builds on the platforms you touched.
 4. Describe what changed and why, and how you tested it.
+5. Every pull request must pass CI before it is merged. The [CI workflow](.github/workflows/ci.yml) builds and tests on macOS, Linux and Windows, and runs the Linux and Windows smoke tests against fake Claude data.
 
 ## Code guidelines
 
