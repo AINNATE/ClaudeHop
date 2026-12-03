@@ -180,3 +180,9 @@ Phát hành một bản mới (cần `gh` đã đăng nhập):
 ```
 
 Script chạy test, build, ký bản phát hành bằng khoá lưu trong login Keychain, rồi tạo GitHub Release. Hãy giữ khoá này cẩn thận: nếu mất khoá, các bản đã cài sẽ không nhận được cập nhật tự động nữa.
+
+## Giấy phép
+
+Copyright 2026 Xuan Linh Nguyen.
+
+ClaudeHop được phát hành theo [Apache License, Version 2.0](LICENSE). Xem [NOTICE](NOTICE) về ghi công. Khi đóng góp, bạn đồng ý cho phần đóng góp của mình được cấp phép theo cùng điều khoản.

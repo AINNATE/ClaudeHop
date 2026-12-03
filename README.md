@@ -6,7 +6,7 @@
 
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![Swift](https://img.shields.io/badge/Swift-5.10%2B-orange)
-<!-- LICENSE_BADGE -->
+[![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 
 English · [Tiếng Việt](README.vi.md)
 
@@ -206,4 +206,8 @@ The script runs the tests, builds, signs the release with a key stored in the lo
 
 Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. To report a security issue, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
 
-<!-- LICENSE_SECTION -->
+## License
+
+Copyright 2026 Xuan Linh Nguyen.
+
+ClaudeHop is licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. By contributing, you agree that your contributions are licensed under the same terms.

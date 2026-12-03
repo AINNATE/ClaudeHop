@@ -48,3 +48,7 @@ swift build
 1. Create `Resources/<lang>.lproj/Localizable.strings`, using the Vietnamese file as a template.
 2. Register the language in `Sources/ClaudeHopCore/Localization.swift`.
 3. Run `./scripts/test.sh` to check that every string is translated.
+
+## License
+
+By contributing to ClaudeHop, you agree that your contributions will be licensed under the [Apache License, Version 2.0](LICENSE).
