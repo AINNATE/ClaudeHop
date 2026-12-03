@@ -115,7 +115,7 @@ Lần chạy đầu, script tạo khoá ký: khoá bí mật lưu trong login Ke
 
 - **Đổi tài khoản sẽ khởi động lại Claude.** Các session Code/Cowork đang chạy dở sẽ bị dừng như khi bạn tự ⌘Q. Lịch sử session thì vẫn còn.
 - Instance mở bằng `--user-data-dir` (như app "Claude Work") có dữ liệu riêng, nên ClaudeHop bỏ qua và không tắt nó. Khi đã dùng ClaudeHop thì không cần instance đó nữa. Nếu muốn mang session cũ của tài khoản Work sang, hãy thoát cả hai instance rồi chép `Claude-Work/claude-code-sessions/<uuid>` và `Claude-Work/local-agent-mode-sessions/<uuid>` vào thư mục `Claude/` tương ứng. Đây là việc tuỳ chọn, nên sao lưu trước.
-- Cách lưu trữ ở trên là chi tiết nội bộ của Claude Desktop và có thể đổi theo phiên bản. Nếu sau một bản cập nhật mà đổi tài khoản không còn đúng, cần xem lại `ClaudeDesktop.authItems` và `authConfigKeys` trong `Sources/ClaudeHop/ClaudeDesktop.swift`.
+- Cách lưu trữ ở trên là chi tiết nội bộ của Claude Desktop và có thể đổi theo phiên bản. Nếu sau một bản cập nhật mà đổi tài khoản không còn đúng, cần xem lại `ClaudeDesktop.authItems` và `authConfigKeys` trong `Sources/ClaudeHopCore/ClaudeDesktop.swift`.
 
 ## Phát triển
 
@@ -123,5 +123,7 @@ Lần chạy đầu, script tạo khoá ký: khoá bí mật lưu trong login Ke
 swift build
 ./scripts/test.sh   # test trên một thư mục Claude giả, không đụng dữ liệu thật
 ```
+
+Mã nguồn chia ba phần: `Sources/ClaudeHopCore/` (chỉ Foundation, build được trên macOS/Linux/Windows: snapshot đăng nhập, đồng bộ session/section/cài đặt, logic đổi tài khoản), `Sources/ClaudeHop/` (app menu bar macOS) và test tương ứng trong `Tests/`. Thoát / mở Claude là phần riêng của từng nền tảng, cài theo protocol `ClaudeAppController` của core.
 
 Icon được vẽ từ logo Claude: hai dấu chồng lệch nhau cho ý "nhiều tài khoản". SVG nguồn nằm trong `Resources/Icon/` (`AppIcon.svg` cho icon app, `MenuBarIcon.svg` là bản template đơn sắc cho thanh menu). Sửa SVG xong thì chạy `./scripts/make-icon.sh` (cần `brew install librsvg`) để dựng lại `Resources/AppIcon.icns` và `Resources/MenuBarIcon*.png`.

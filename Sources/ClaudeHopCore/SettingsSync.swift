@@ -1,4 +1,8 @@
+#if canImport(CryptoKit)
 import CryptoKit
+#else
+import Crypto
+#endif
 import Foundation
 
 // Chép cài đặt của Claude (lưu trong Local Storage của web view claude.ai) từ master sang tài khoản
