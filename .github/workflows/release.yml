@@ -4,7 +4,9 @@ name: Release
 # - push tag v<version> (scripts/release.sh tạo tag): build macOS, Linux, Windows, ký từng gói Ed25519
 #   bằng secret UPDATE_SIGNING_KEY và tạo GitHub Release với ghi chú trong tag;
 # - workflow_dispatch, hoặc push nhánh claude/rel-* (chạy thử workflow trước khi nó có trên main):
-#   dry run — build, ký (khoá dùng một lần nếu chưa có secret), upload artifact, KHÔNG tạo Release.
+#   dry run — build, ký bằng khoá dùng một lần, upload artifact, KHÔNG tạo Release.
+# Khoá thật UPDATE_SIGNING_KEY và quyền ghi repo chỉ có ở run của tag v*: nhánh claude/rel-* hay
+# workflow_dispatch chạy code chưa review, không được chạm vào khoá mà mọi bản đã cài đều tin.
 # Runner macOS tính phút x10: đừng chạy lại vô ích; run cũ của cùng nhánh bị huỷ khi có run mới.
 on:
   push:
@@ -55,6 +57,8 @@ jobs:
             version="${INPUT_VERSION:-$committed}"
             publish=false
             platforms="${INPUT_PLATFORMS:-macos,linux,windows}"
+            # Giá trị đi vào GITHUB_OUTPUT: chỉ cho tên nền tảng, không có xuống dòng chèn thêm khoá (vd publish=true).
+            [[ "$platforms" =~ ^(macos|linux|windows)(,(macos|linux|windows)){0,2}$ ]] || { echo "::error::invalid platforms (expected a comma-separated list of macos, linux, windows)"; exit 1; }
           fi
           [[ "$version" =~ ^[0-9]{1,6}(\.[0-9]{1,6}){0,3}$ ]] || { echo "::error::invalid version '$version'"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -183,12 +187,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      PUBLISH: ${{ needs.prepare.outputs.publish }}
+      # Hai điều kiện độc lập: output của prepare và ref thật của run phải cùng là tag v*.
+      PUBLISH: ${{ needs.prepare.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Script của ref này chạy cùng khoá ký: không để token git nằm lại trong .git/config.
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           pattern: package-*
@@ -196,7 +204,8 @@ jobs:
           merge-multiple: true
       - name: Sign every package (Ed25519, <package>.sig)
         env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          # Dry run không bao giờ nhận khoá thật, kể cả khi secret có sẵn.
+          UPDATE_SIGNING_KEY: ${{ needs.prepare.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v') && secrets.UPDATE_SIGNING_KEY || '' }}
         run: |
           shopt -s nullglob
           packages=(dist/ClaudeHop-"$VERSION"-*)
@@ -210,12 +219,11 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/update-signing-key.pem"
           trap 'rm -f "$key"' EXIT
-          if [[ -n "$UPDATE_SIGNING_KEY" ]]; then
+          if [[ "$PUBLISH" == true ]]; then
+            [[ -n "$UPDATE_SIGNING_KEY" ]] || { echo "::error::secret UPDATE_SIGNING_KEY is not set"; exit 1; }
             printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
-          elif [[ "$PUBLISH" == true ]]; then
-            echo "::error::secret UPDATE_SIGNING_KEY is not set"; exit 1
           else
-            echo "::warning::secret UPDATE_SIGNING_KEY is not set: this dry run signs with a throwaway key"
+            echo "::notice::dry run: packages are signed with a throwaway key, which installed copies do not trust"
             openssl genpkey -algorithm ed25519 -out "$key"
           fi
           public="$(./scripts/update-signing-key.sh public-key "$key")"
@@ -223,14 +231,13 @@ jobs:
           if [[ "$public" != "$committed" ]]; then
             # Bản đã cài chỉ tin khoá nhúng trong nó (Resources/UpdatePublicKey.txt).
             [[ "$PUBLISH" == true ]] && { echo "::error::UPDATE_SIGNING_KEY does not match Resources/UpdatePublicKey.txt"; exit 1; }
-            echo "::warning::signing key $public is not the committed public key '${committed:-none}'"
+            echo "::notice::signing key $public is not the committed public key '${committed:-none}'"
           fi
           ./scripts/update-signing-key.sh sign "$key" "${packages[@]}"
           ./scripts/update-signing-key.sh verify "$public" "${packages[@]}"
           (cd dist && sha256sum ClaudeHop-* | tee -a "$GITHUB_STEP_SUMMARY")
 
-      - name: Upload signed packages (dry run)
-        if: needs.prepare.outputs.publish != 'true'
+      - name: Upload signed packages
         uses: actions/upload-artifact@v4
         with:
           name: signed-packages-${{ needs.prepare.outputs.version }}
@@ -238,8 +245,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # Tạo Release ở job riêng: chỉ job này có quyền ghi repo, và chỉ chạy cho tag v*.
+  publish:
+    needs: [prepare, sign]
+    if: needs.prepare.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-packages-${{ needs.prepare.outputs.version }}
+          path: dist
+      - name: Check the signatures against the committed public key
+        run: |
+          packages=()
+          for name in macos.zip linux-x86_64.tar.gz windows-x64.zip; do packages+=("dist/ClaudeHop-$VERSION-$name"); done
+          ./scripts/update-signing-key.sh verify Resources/UpdatePublicKey.txt "${packages[@]}"
       - name: Create the GitHub Release
-        if: needs.prepare.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

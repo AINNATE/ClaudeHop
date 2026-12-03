@@ -269,7 +269,7 @@ Quitting and launching Claude is platform-specific, behind the `ClaudeAppControl
 git push origin HEAD v1.2.0           # starts the release workflow
 ```
 
-`release.sh` builds nothing and pushes nothing. Pushing the tag starts `.github/workflows/release.yml`, which builds the three packages, signs each one with the `UPDATE_SIGNING_KEY` secret and creates the GitHub Release, using the tag's message as the release notes. Running the workflow by hand (**Actions ▸ Release ▸ Run workflow**) is a dry run: it builds and signs, uploads the packages as artifacts, and creates no release.
+`release.sh` builds nothing and pushes nothing. Pushing the tag starts `.github/workflows/release.yml`, which builds the three packages, signs each one with the `UPDATE_SIGNING_KEY` secret and creates the GitHub Release, using the tag's message as the release notes. Running the workflow by hand (**Actions ▸ Release ▸ Run workflow**) is a dry run: it builds the packages, signs them with a throwaway key (never the real one, which only tag runs receive), uploads them as artifacts, and creates no release.
 
 The signing key is created once with `scripts/update-signing-key.sh generate`. It writes the public key to `Resources/UpdatePublicKey.txt` (built into every package) and prints the command that stores the private key as the secret. Keep a backup of the private key: without it, installed copies can no longer verify and receive updates.
 
