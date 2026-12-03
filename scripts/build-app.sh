@@ -1,8 +1,3 @@
-  pkill -x ClaudeHop 2>/dev/null || true
-  # App từng tên MultiClaude: thoát và gỡ bản cũ, dữ liệu được ClaudeHop tự chuyển khi mở lần đầu.
-  pkill -x MultiClaude 2>/dev/null || true
-  rm -rf "/Applications/MultiClaude.app"
-  rm -rf "/Applications/ClaudeHop.app"
 #!/usr/bin/env bash
 # Build ClaudeHop.app (release) vào thư mục build/. Thêm --install để copy vào /Applications.
 set -euo pipefail
