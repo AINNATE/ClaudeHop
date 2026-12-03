@@ -79,7 +79,9 @@ jobs:
 
   windows:
     name: Windows
-    runs-on: windows-latest
+    # windows-latest (windows-2025-vs2026) có STL của MSVC 14.52, đòi Clang 22; clang trong Swift 6.4
+    # là 21 nên C++ của swift-crypto không build (STL1000). windows-2022 dùng VS 2022 (MSVC 14.44).
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
