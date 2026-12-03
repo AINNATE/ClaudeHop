@@ -202,7 +202,8 @@ final class LocalizationTests: XCTestCase {
         let text = try String(contentsOf: url, encoding: .utf8)
         let table = Localization.parseStrings(text)
         // Parser dừng ở dòng hỏng: số dòng có dạng `"…" = "…";` phải khớp số key đọc được.
-        let entryLines = text.split(separator: "\n").filter { $0.hasPrefix("\"") }.count
+        // isNewline thay vì "\n": checkout CRLF (git trên Windows) cho "\r\n" là một Character, không tách được bằng "\n".
+        let entryLines = text.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("\"") }.count
         XCTAssertEqual(table.count, entryLines, "vi.lproj/Localizable.strings has a malformed or duplicate entry")
         return table
     }
