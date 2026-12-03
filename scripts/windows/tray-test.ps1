@@ -171,9 +171,9 @@ try {
     }
     Check "switch reopened Claude on the fake data folder" { WaitFor { (Count "launch") -gt $launchBefore -and (FakeRunning) } 15 }
 
-    # Quit ClaudeHop.
+    # Quit.
     [void]$U::PostMessageW($trayWindow, $WM_COMMAND, [IntPtr]106, [IntPtr]::Zero)
-    Check "Quit ClaudeHop exits the tray" { $tray.WaitForExit(10000) }
+    Check "Quit exits the tray" { $tray.WaitForExit(10000) }
     Check "tray did not crash (exit code $($tray.ExitCode))" { $tray.ExitCode -eq 0 }
 
     # Lựa chọn ngôn ngữ còn sau khi mở lại tray; System Default theo ngôn ngữ hệ thống (ở đây giả bằng LANG).

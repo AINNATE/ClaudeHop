@@ -166,7 +166,7 @@ class Tray:
 
         if state:
             self.add_item(menu, L("Show Data Folder"), lambda _i: self.open_folder(state["claudeHopDirectory"]))
-        self.add_item(menu, L("Quit ClaudeHop"), lambda _i: Gtk.main_quit())
+        self.add_item(menu, L("Quit"), lambda _i: Gtk.main_quit())
         menu.show_all()
         self.indicator.set_menu(menu)
 

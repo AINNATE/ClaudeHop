@@ -469,7 +469,7 @@ public struct CLI {
             "Settings": L("Settings"),
             "Sync Now": L("Sync Now"),
             "Show Data Folder": L("Show Data Folder"),
-            "Quit ClaudeHop": L("Quit ClaudeHop"),
+            "Quit": L("Quit"),
             "Claude Desktop is still running": L("Claude Desktop is still running"),
             "It may be waiting for a dialog or finishing a task. Force quit it to continue switching?":
                 L("It may be waiting for a dialog or finishing a task. Force quit it to continue switching?"),

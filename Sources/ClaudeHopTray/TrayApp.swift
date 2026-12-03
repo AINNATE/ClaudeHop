@@ -186,8 +186,8 @@ final class TrayApp: WindowHandler {
             append(settings, L("Show Data Folder"), id: Command.showDataFolder.rawValue)
             _ = AppendMenuW(menu, Win32.MF_POPUP, UINT_PTR(UInt(bitPattern: Int(bitPattern: settings))), wide(L("Settings")))
         }
-        append(menu, L("About ClaudeHop"), id: Command.about.rawValue)
-        append(menu, L("Quit ClaudeHop"), id: Command.quit.rawValue)
+        append(menu, L("About"), id: Command.about.rawValue)
+        append(menu, L("Quit"), id: Command.quit.rawValue)
 
         var point = POINT()
         _ = GetCursorPos(&point)

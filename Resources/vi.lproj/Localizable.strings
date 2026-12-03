@@ -24,7 +24,7 @@
 "ClaudeHop" = "ClaudeHop";
 "No saved accounts yet" = "Chưa lưu tài khoản nào";
 "Only the saved sign-in is removed from ClaudeHop. Chats and Claude Code sessions stay in Claude. If this account is currently signed in, it stays signed in." = "Chỉ xoá thông tin đăng nhập đã lưu trong ClaudeHop. Chat và session Claude Code vẫn còn trong Claude. Nếu tài khoản này đang đăng nhập thì vẫn giữ nguyên.";
-"Quit ClaudeHop" = "Thoát ClaudeHop";
+"Quit" = "Thoát";
 "Rename Account" = "Đổi tên tài khoản";
 "Rename Current Account" = "Đổi tên tài khoản hiện tại";
 "Rename Current Account…" = "Đổi tên tài khoản hiện tại…";
@@ -48,6 +48,7 @@
 "Sync" = "Đồng bộ";
 "Show Account Name in Menu Bar" = "Hiện tên tài khoản trên thanh menu";
 "About ClaudeHop" = "Giới thiệu ClaudeHop";
+"About" = "Giới thiệu";
 "Created by %@" = "Tác giả: %@";
 "Switch between Claude Desktop accounts while sharing sessions." = "Đổi nhanh giữa các tài khoản Claude Desktop mà vẫn dùng chung session.";
 "Settings" = "Cài đặt";
