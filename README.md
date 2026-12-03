@@ -53,12 +53,26 @@ Các chức năng khác:
   - **Đổi tên…** (hoặc bấm đúp), **Xoá…**, kéo thả dòng để đổi thứ tự hiển thị trên menu (chỉ là thứ tự, không ảnh hưởng đồng bộ).
   - **Stop Session Sync…**: bỏ master, tách các tài khoản ra lại.
 - **Settings** (Cài đặt), gom các tuỳ chọn của riêng máy này:
+  - **Language**: **System Default** / **English** / **Tiếng Việt** (xem mục "Ngôn ngữ").
   - **Show Account Name in Menu Bar**: tắt để thanh menu chỉ hiện icon, đỡ chiếm chỗ. Tên tài khoản vẫn hiện khi rê chuột vào icon và ở dòng đầu menu.
   - **Launch at Login**: tự mở ClaudeHop khi đăng nhập máy.
   - **Check for Updates Automatically** / **Check for Updates…**: xem mục "Cập nhật" bên dưới.
   - **Show Data Folder**: mở `~/Library/Application Support/ClaudeHop/`.
 - **About ClaudeHop**: version và tác giả.
-- Giao diện hiện tiếng Việt khi ngôn ngữ ưu tiên của macOS là tiếng Việt. Có thể đặt riêng cho app trong System Settings → General → Language & Region → Applications.
+
+## Ngôn ngữ
+
+Giao diện có tiếng Anh và tiếng Việt. Chọn trong **Settings ▸ Language**:
+
+- **System Default** (mặc định): dùng ngôn ngữ đầu tiên mà ClaudeHop hỗ trợ trong danh sách ngôn ngữ ưu tiên của hệ thống; không có ngôn ngữ nào hỗ trợ thì dùng tiếng Anh. Ví dụ danh sách "Français, Tiếng Việt, English" cho ra tiếng Việt.
+  - macOS: System Settings → General → Language & Region → Preferred Languages.
+  - Linux: biến môi trường như gettext: `LANGUAGE` (danh sách, ví dụ `fr:vi`), rồi `LC_ALL`, `LC_MESSAGES`, `LANG` (ví dụ `LANG=vi_VN.UTF-8`).
+  - Windows: ngôn ngữ hiển thị của người dùng trong Windows (sau các biến môi trường trên nếu có đặt).
+- **English** / **Tiếng Việt**: dùng cố định ngôn ngữ đó, bất kể ngôn ngữ hệ thống.
+
+Đổi lựa chọn có hiệu lực ngay, không cần mở lại app. Lựa chọn lưu riêng từng máy (key `appLanguage` trong UserDefaults: `system`, `en` hoặc `vi`); ai đã chọn English/Tiếng Việt ở bản trước thì giữ nguyên lựa chọn đó. Bản Linux và Windows (CLI, tray) chưa có chỗ chọn ngôn ngữ nên luôn theo hệ thống.
+
+Chuỗi hiển thị đi qua `L("<bản tiếng Anh>")`; bản dịch nằm trong `Resources/vi.lproj/Localizable.strings` (key là bản tiếng Anh). Test `LocalizationTests` báo lỗi nếu một `L("…")` chưa có bản tiếng Việt, file dịch có key thừa, hoặc bản dịch làm sai placeholder (`%@`, `%d`).
 
 ## Đồng bộ session theo master
 
@@ -138,7 +152,7 @@ Chi tiết riêng của Linux:
 
 - Thư mục dữ liệu của ClaudeHop: `${XDG_CONFIG_HOME:-~/.config}/ClaudeHop`.
 - ClaudeHop tìm Claude Desktop trong `/proc` (process của chính bạn có `claude-desktop`, `Claude.AppImage` hay `.mount_Claude` trong lệnh chạy; không đụng tới `claude` của Claude Code), thoát nó bằng SIGTERM như khi chọn Quit, rồi mở lại bằng lệnh `claude-desktop` (hoặc dòng `Exec=` của file `.desktop` có chữ "claude"). Lệnh khác thì đặt `CLAUDEHOP_CLAUDE_COMMAND`, ví dụ `CLAUDEHOP_CLAUDE_COMMAND=~/Apps/Claude.AppImage`.
-- Ngôn ngữ theo `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` (ví dụ `LANG=vi_VN.UTF-8`).
+- Ngôn ngữ theo `LANGUAGE`/`LC_ALL`/`LC_MESSAGES`/`LANG` (ví dụ `LANG=vi_VN.UTF-8`), xem mục "Ngôn ngữ".
 - Chạy thử không đụng dữ liệu thật: đặt `CLAUDEHOP_CLAUDE_DATA_DIR` và `CLAUDEHOP_DATA_DIR` sang thư mục khác; khi đó ClaudeHop chỉ thấy (và chỉ tắt) instance Claude mở bằng `--user-data-dir=<thư mục đó>`. `./scripts/linux-smoke-test.sh` chạy toàn bộ luồng như vậy với một "Claude" giả.
 
 ## Lưu ý

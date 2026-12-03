@@ -37,6 +37,7 @@
 "Show Data Folder" = "Mở thư mục dữ liệu";
 "Signed in: %@" = "Đang đăng nhập: %@";
 "Signed in: unsaved account (%@)" = "Đang đăng nhập: tài khoản chưa lưu (%@)";
+"System Default" = "Theo hệ thống";
 "Switching account…" = "Đang đổi tài khoản…";
 "Switching…" = "Đang đổi…";
 "%@ (master)" = "%@ (master)";
