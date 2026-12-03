@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClaudeHop
+@testable import ClaudeHopCore
 
 final class LocalizationTests: XCTestCase {
     private static let repoRoot = URL(fileURLWithPath: #filePath)
@@ -146,8 +146,9 @@ final class LocalizationTests: XCTestCase {
 
     private static func keysUsedInSources() throws -> Set<String> {
         let literal = try NSRegularExpression(pattern: #"\bL\("((?:[^"\\]|\\.)*)"\)"#)
-        // L( không theo sau bởi literal: bỏ qua phần khai báo `func L(_ key` và lời gọi chuyển tiếp `L(key)`.
-        let nonLiteral = try NSRegularExpression(pattern: #"\bL\((?!"|_ key|key\))"#)
+        // L( không theo sau bởi literal: bỏ qua phần khai báo `func L(_ key`, lời gọi chuyển tiếp `L(key)`
+        // và chữ `L()` trong comment.
+        let nonLiteral = try NSRegularExpression(pattern: #"\bL\((?!"|_ key|key\)|\))"#)
         var keys = Set<String>()
         let files = FileManager.default.enumerator(at: sourcesDirectory, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }
