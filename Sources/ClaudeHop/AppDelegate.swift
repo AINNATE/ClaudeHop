@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Bản mới tìm thấy ở lần kiểm tra gần nhất (giữ trong bộ nhớ để cài mà không phải hỏi lại).
     private var availableRelease: UpdateCheck.Release?
     private var isUpdating = false
+    private var accountsWindow: AccountsWindowController?
 
     // Tuỳ chọn giao diện của riêng máy này nên để trong UserDefaults, không lẫn vào settings.json
     // (cài đặt đồng bộ). Mặc định hiện tên tài khoản cạnh icon.
@@ -37,7 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.autoenablesItems = false
         statusItem.menu = menu
 
-        switcher.onStateChange = { [weak self] in self?.updateStatusButton() }
+        switcher.onStateChange = { [weak self] in
+            self?.updateStatusButton()
+            self?.accountsWindow?.reload()
+        }
         updateStatusButton()
 
         // Cập nhật tên tài khoản trên thanh menu khi người dùng đăng nhập/đăng xuất trong Claude.
@@ -123,9 +127,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add.isEnabled = !busy
         menu.addItem(add)
 
-        let manage = NSMenuItem(title: L("Manage Accounts"), action: nil, keyEquivalent: "")
-        manage.submenu = buildManageMenu(busy: busy)
+        let manage = NSMenuItem(title: L("Manage Accounts…"), action: #selector(showAccountsWindow), keyEquivalent: ",")
+        manage.target = self
         manage.isEnabled = !store.profiles.isEmpty
+        manage.toolTip = L("Pick the master account, choose what each account syncs, rename, reorder or delete accounts.")
         menu.addItem(manage)
         menu.addItem(.separator())
 
@@ -137,10 +142,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
             menu.addItem(update)
         }
-
-        let sync = NSMenuItem(title: L("Session Sync"), action: nil, keyEquivalent: "")
-        sync.submenu = buildSyncMenu(busy: busy)
-        menu.addItem(sync)
 
         let settings = NSMenuItem(title: L("Settings"), action: nil, keyEquivalent: "")
         settings.submenu = buildSettingsMenu()
@@ -190,70 +191,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let folder = NSMenuItem(title: L("Show Data Folder"), action: #selector(showDataFolder), keyEquivalent: "")
         folder.target = self
         menu.addItem(folder)
-        return menu
-    }
-
-    private func buildManageMenu(busy: Bool) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        for (index, profile) in store.profiles.enumerated() {
-            let sub = NSMenu()
-            sub.autoenablesItems = false
-            sub.addItem(actionItem(L("Rename…"), #selector(renameProfile(_:)), profile))
-            let up = actionItem(L("Move Up"), #selector(moveProfileUp(_:)), profile)
-            up.isEnabled = index > 0
-            sub.addItem(up)
-            let down = actionItem(L("Move Down"), #selector(moveProfileDown(_:)), profile)
-            down.isEnabled = index < store.profiles.count - 1
-            sub.addItem(down)
-            sub.addItem(.separator())
-            let delete = actionItem(L("Delete…"), #selector(deleteProfile(_:)), profile)
-            delete.isEnabled = !busy
-            sub.addItem(delete)
-
-            let item = NSMenuItem(title: profile.name, action: nil, keyEquivalent: "")
-            item.submenu = sub
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    // Mọi thứ về đồng bộ giữa các tài khoản: chọn master, đồng bộ section sidebar, dừng đồng bộ.
-    private func buildSyncMenu(busy: Bool) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.addItem(disabledItem(L("Session Master")))
-        if store.profiles.isEmpty {
-            menu.addItem(disabledItem(L("No saved accounts yet")))
-        }
-        for profile in store.profiles {
-            let item = actionItem(profile.name, #selector(chooseSessionMaster(_:)), profile)
-            item.state = profile.id == store.masterProfileID ? .on : .off
-            item.isEnabled = !busy && profile.accountUUID != nil
-            item.indentationLevel = 1
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-
-        let syncing = store.masterProfileID != nil
-        let settingsSync = NSMenuItem(title: L("Sync Claude Settings from Master"), action: #selector(toggleSettingsSync), keyEquivalent: "")
-        settingsSync.target = self
-        settingsSync.state = store.syncsSettings ? .on : .off
-        settingsSync.isEnabled = !busy && syncing
-        settingsSync.toolTip = L("Permission modes, auto mode consent, preferred editor, dismissed tips and other Claude preferences are copied from the master each time you switch to another account.")
-        menu.addItem(settingsSync)
-
-        let sidebarSync = NSMenuItem(title: L("Sync Sidebar Sections from Master"), action: #selector(toggleSidebarSync), keyEquivalent: "")
-        sidebarSync.target = self
-        sidebarSync.state = store.syncsSidebar ? .on : .off
-        sidebarSync.isEnabled = !busy && syncing
-        menu.addItem(sidebarSync)
-        menu.addItem(.separator())
-
-        let stopSync = NSMenuItem(title: L("Stop Session Sync…"), action: #selector(stopSessionSync), keyEquivalent: "")
-        stopSync.target = self
-        stopSync.isEnabled = !busy && syncing
-        menu.addItem(stopSync)
         return menu
     }
 
@@ -312,25 +249,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         run { try await self.switcher.addAccount() }
     }
 
-    @objc private func renameProfile(_ sender: NSMenuItem) {
-        guard let profile = profile(from: sender),
-              let name = promptForName(title: L("Rename Account"), message: "", defaultValue: profile.name)
-        else { return }
+    // MARK: - Accounts window
+
+    @objc private func showAccountsWindow() {
+        if accountsWindow == nil {
+            accountsWindow = AccountsWindowController(
+                store: store,
+                isBusy: { [unowned self] in self.switcher.isBusy },
+                currentAccount: { ClaudeDesktop.currentAccountUUID() },
+                actions: .init(
+                    chooseMaster: { [unowned self] in self.chooseSessionMaster($0) },
+                    stopSync: { [unowned self] in self.stopSessionSync() },
+                    rename: { [unowned self] in self.renameProfile($0) },
+                    delete: { [unowned self] in self.deleteProfile($0) },
+                    move: { [unowned self] profile, index in self.perform { try self.store.move(profile, to: index) } },
+                    setOptions: { [unowned self] profile, options in
+                        self.perform { try self.store.setSyncOptions(options, for: profile) }
+                    }
+                )
+            )
+        }
+        accountsWindow?.show()
+    }
+
+    private func renameProfile(_ profile: Profile) {
+        guard let name = promptForName(title: L("Rename Account"), message: "", defaultValue: profile.name) else { return }
         perform { try self.store.rename(profile, to: name) }
     }
 
-    @objc private func moveProfileUp(_ sender: NSMenuItem) {
-        guard let profile = profile(from: sender) else { return }
-        perform { try self.store.move(profile, by: -1) }
-    }
-
-    @objc private func moveProfileDown(_ sender: NSMenuItem) {
-        guard let profile = profile(from: sender) else { return }
-        perform { try self.store.move(profile, by: 1) }
-    }
-
-    @objc private func deleteProfile(_ sender: NSMenuItem) {
-        guard let profile = profile(from: sender) else { return }
+    private func deleteProfile(_ profile: Profile) {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(format: L("Delete \"%@\"?"), profile.name)
@@ -342,12 +289,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         run { try await self.switcher.delete(profile) }
     }
 
-    // Chọn master như nút radio: bấm lại master hiện tại không làm gì (dừng đồng bộ có mục riêng).
-    @objc private func chooseSessionMaster(_ sender: NSMenuItem) {
-        guard let profile = profile(from: sender), profile.id != store.masterProfileID else { return }
+    private func chooseSessionMaster(_ profile: Profile) {
+        guard profile.id != store.masterProfileID else { return }
         let alert = NSAlert()
-        alert.messageText = String(format: L("Sync all sessions from \"%@\"?"), profile.name)
-        alert.informativeText = L("Every other saved account will see the same Claude Code and Cowork sessions as this account. Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs.")
+        alert.messageText = String(format: L("Sync from \"%@\"?"), profile.name)
+        alert.informativeText = L("This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it in Manage Accounts. Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs.")
         alert.addButton(withTitle: L("Sync"))
         alert.addButton(withTitle: L("Cancel"))
         NSApp.activate(ignoringOtherApps: true)
@@ -355,7 +301,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         run { try await self.switcher.setSessionMaster(profile) }
     }
 
-    @objc private func stopSessionSync() {
+    private func stopSessionSync() {
         let alert = NSAlert()
         alert.messageText = L("Stop syncing sessions?")
         alert.informativeText = L("Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs.")
@@ -364,15 +310,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         run { try await self.switcher.setSessionMaster(nil) }
-    }
-
-    // Chỉ đổi cài đặt; có hiệu lực từ lần đổi tài khoản kế tiếp nên không cần thoát Claude.
-    @objc private func toggleSettingsSync() {
-        perform { try self.store.setSettingsSync(!self.store.syncsSettings) }
-    }
-
-    @objc private func toggleSidebarSync() {
-        perform { try self.store.setSidebarSync(!self.store.syncsSidebar) }
     }
 
     @objc private func showDataFolder() {
@@ -543,6 +480,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showError(error)
             }
             updateStatusButton()
+            accountsWindow?.reload()
         }
     }
 
@@ -553,6 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             showError(error)
         }
         updateStatusButton()
+        accountsWindow?.reload()
     }
 
     private func promptForName(title: String, message: String, defaultValue: String) -> String? {

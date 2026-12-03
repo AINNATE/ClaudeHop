@@ -20,8 +20,6 @@
 "It may be waiting for a dialog or finishing a task. Force quit it to continue switching?" = "Có thể Claude đang chờ một hộp thoại hoặc đang chạy dở việc. Buộc thoát để tiếp tục đổi tài khoản?";
 "Launch at Login" = "Mở cùng máy";
 "Manage Accounts" = "Quản lý tài khoản";
-"Move Down" = "Chuyển xuống";
-"Move Up" = "Chuyển lên";
 "ClaudeHop" = "ClaudeHop";
 "No saved accounts yet" = "Chưa lưu tài khoản nào";
 "Only the saved sign-in is removed from ClaudeHop. Chats and Claude Code sessions stay in Claude. If this account is currently signed in, it stays signed in." = "Chỉ xoá thông tin đăng nhập đã lưu trong ClaudeHop. Chat và session Claude Code vẫn còn trong Claude. Nếu tài khoản này đang đăng nhập thì vẫn giữ nguyên.";
@@ -42,15 +40,10 @@
 "Switching…" = "Đang đổi…";
 "%@ (master)" = "%@ (master)";
 "Each account gets its own copy of the sessions it can see now, and new sessions stop being shared. Claude Desktop will quit while this runs." = "Mỗi tài khoản nhận một bản sao riêng của các session đang thấy, và session mới sẽ không còn dùng chung. Claude Desktop sẽ thoát trong lúc thực hiện.";
-"Every other saved account will see the same Claude Code and Cowork sessions as this account. Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs." = "Mọi tài khoản đã lưu khác sẽ thấy cùng session Claude Code và Cowork với tài khoản này. Session được chép qua lại mỗi lần đổi tài khoản; file bị thay được giữ trong thư mục dữ liệu của ClaudeHop. Claude Desktop sẽ thoát trong lúc thực hiện.";
 "Stop Session Sync…" = "Dừng đồng bộ session…";
 "Stop Sync" = "Dừng đồng bộ";
 "Stop syncing sessions?" = "Dừng đồng bộ session?";
 "Sync" = "Đồng bộ";
-"Sync all sessions from \"%@\"?" = "Đồng bộ mọi session theo \"%@\"?";
-"Sync Sidebar Sections from Master" = "Đồng bộ section sidebar theo master";
-"Session Sync" = "Đồng bộ session";
-"Session Master" = "Tài khoản master";
 "Show Account Name in Menu Bar" = "Hiện tên tài khoản trên thanh menu";
 "About ClaudeHop" = "Giới thiệu ClaudeHop";
 "Created by %@" = "Tác giả: %@";
@@ -81,5 +74,17 @@
 "The release has no ClaudeHop zip with a signature." = "Bản release không có file zip ClaudeHop kèm chữ ký.";
 "The downloaded update is not signed with ClaudeHop's key. It was not installed." = "Bản tải về không được ký bằng khoá của ClaudeHop nên không được cài.";
 "ClaudeHop can't replace itself at %@. Move it to the Applications folder and try again." = "ClaudeHop không tự thay được ở %@. Hãy chuyển app vào thư mục Applications rồi thử lại.";
-"Sync Claude Settings from Master" = "Đồng bộ cài đặt Claude theo master";
-"Permission modes, auto mode consent, preferred editor, dismissed tips and other Claude preferences are copied from the master each time you switch to another account." = "Chế độ quyền, việc đã đồng ý auto mode, editor ưa thích, các gợi ý đã tắt và các cài đặt Claude khác được chép từ master mỗi lần đổi sang tài khoản khác.";
+
+/* Cửa sổ quản lý tài khoản */
+"Manage Accounts…" = "Quản lý tài khoản…";
+"Pick the master account, choose what each account syncs, rename, reorder or delete accounts." = "Chọn tài khoản master, chọn đồng bộ gì cho từng tài khoản, đổi tên, sắp xếp hoặc xoá tài khoản.";
+"(signed in)" = "(đang đăng nhập)";
+"Master" = "Master";
+"Sessions" = "Session";
+"Sections" = "Section";
+"Pick a master account to start syncing. The other accounts then get what you tick from the master." = "Chọn một tài khoản làm master để bắt đầu đồng bộ. Các tài khoản khác sẽ nhận từ master những mục bạn đánh dấu.";
+"Sessions: share Claude Code and Cowork sessions with the master. Sections: sidebar sections. Settings: permission modes, auto mode, preferred editor, dismissed tips and other Claude preferences. Changes apply from the next account switch. Drag rows to reorder the menu." = "Session: dùng chung session Claude Code và Cowork với master. Section: các section trên sidebar. Cài đặt: chế độ quyền, auto mode, editor ưa thích, các gợi ý đã tắt và tuỳ chọn khác của Claude. Thay đổi có hiệu lực từ lần đổi tài khoản kế tiếp. Kéo thả dòng để đổi thứ tự trên menu.";
+"The account every other account syncs from" = "Tài khoản mà mọi tài khoản khác đồng bộ theo";
+"The master is the source of every sync" = "Master là nguồn của mọi đồng bộ";
+"Sync from \"%@\"?" = "Đồng bộ theo \"%@\"?";
+"This account becomes the master. Every other saved account gets the sessions, sidebar sections and Claude settings that are ticked for it in Manage Accounts. Sessions are copied between accounts each time you switch, and files that get replaced are kept in ClaudeHop's data folder. Claude Desktop will quit while this runs." = "Tài khoản này thành master. Mỗi tài khoản đã lưu khác sẽ nhận session, section sidebar và cài đặt Claude theo các mục được đánh dấu cho nó trong Quản lý tài khoản. Session được chép qua lại mỗi lần đổi tài khoản, file bị thay thế được giữ trong thư mục dữ liệu của ClaudeHop. Claude Desktop sẽ thoát trong lúc chạy.";

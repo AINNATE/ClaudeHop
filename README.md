@@ -43,12 +43,15 @@ Lệnh này build, ký ad-hoc, chép vào `/Applications/ClaudeHop.app` rồi m�
 4. Từ giờ, bấm tên tài khoản trong menu để đổi.
 
 Các chức năng khác:
-- **Manage Accounts**: đổi tên, sắp xếp, xoá từng tài khoản.
-- **Session Sync** (Đồng bộ session), gom mọi thứ về đồng bộ giữa các tài khoản:
-  - **Session Master**: chọn tài khoản làm master (tài khoản đầu tiên được lưu mặc định là master, danh sách tài khoản ghi "(master)" cạnh tên). Mọi tài khoản đã lưu khác sẽ thấy cùng session Claude Code / Cowork với master, được đồng bộ mỗi lần đổi tài khoản (xem mục dưới).
-  - **Sync Sidebar Sections from Master**: bật/tắt việc tự chép section trên sidebar giữa master và tài khoản phụ (mặc định bật). Tắt thì mỗi tài khoản giữ section riêng; session vẫn đồng bộ.
-  - **Sync Claude Settings from Master**: bật/tắt việc chép cài đặt của Claude từ master sang tài khoản phụ (mặc định bật), để tài khoản mới không hỏi lại những gì master đã chọn. Xem mục "Cài đặt Claude" bên dưới.
-  - **Stop Session Sync…**: tách các tài khoản ra lại.
+- **Manage Accounts…** (⌘,): cửa sổ quản lý tài khoản, mỗi tài khoản một dòng:
+  - **Master**: tài khoản làm nguồn đồng bộ (tài khoản đầu tiên được lưu mặc định là master, danh sách trên menu ghi "(master)" cạnh tên).
+  - Ba ô đánh dấu cho từng tài khoản phụ, mặc định bật hết:
+    - **Session**: dùng chung session Claude Code / Cowork với master.
+    - **Section**: nhận section sidebar từ master và gộp chỉnh sửa section về master.
+    - **Cài đặt**: nhận cài đặt Claude từ master (xem mục "Cài đặt Claude").
+    Ví dụ một tài khoản đồng bộ đủ cả ba, một tài khoản chỉ dùng chung session mà giữ section riêng. Thay đổi có hiệu lực từ lần đổi tài khoản kế tiếp.
+  - **Đổi tên…** (hoặc bấm đúp), **Xoá…**, kéo thả dòng để đổi thứ tự hiển thị trên menu (chỉ là thứ tự, không ảnh hưởng đồng bộ).
+  - **Stop Session Sync…**: bỏ master, tách các tài khoản ra lại.
 - **Settings** (Cài đặt), gom các tuỳ chọn của riêng máy này:
   - **Show Account Name in Menu Bar**: tắt để thanh menu chỉ hiện icon, đỡ chiếm chỗ. Tên tài khoản vẫn hiện khi rê chuột vào icon và ở dòng đầu menu.
   - **Launch at Login**: tự mở ClaudeHop khi đăng nhập máy.
@@ -78,9 +81,11 @@ Session nằm ở `claude-code-sessions/<accountUuid>/<orgUuid>/` và `local-age
 
 Ghi LevelDB được làm bằng cách nối một WriteBatch vào file `.log` hiện tại (xem `LevelDB.swift`); Claude sẽ replay nó ở lần mở sau.
 
-Tắt **Sync Sidebar Sections from Master** thì ClaudeHop không chép section theo cả hai chiều, và xoá các "base" đã nhớ. Khi bật lại, chỉnh sửa section làm trong lúc tắt không bị gộp về master: tài khoản phụ nhận lại sidebar của master ở lần vào kế tiếp, rồi mới gộp như bình thường.
+Bỏ ô **Section** của một tài khoản thì ClaudeHop không chép section của tài khoản đó theo cả hai chiều, và xoá "base" đã nhớ của nó. Khi bật lại, chỉnh sửa section làm trong lúc tắt không bị gộp về master: tài khoản phụ nhận lại sidebar của master ở lần vào kế tiếp, rồi mới gộp như bình thường.
 
-**Cài đặt Claude** (chế độ quyền / auto mode đã đồng ý, editor ưa thích, chế độ đã chọn theo thư mục, banner và hướng dẫn đã tắt…) nằm trong Local Storage, vốn được hoán đổi theo tài khoản; nhiều key còn gắn UUID tài khoản. Vì vậy mỗi lần vào tài khoản phụ (kể cả lần **Save Current Account…** đầu tiên), ClaudeHop chép mọi key của `claude.ai` trong snapshot của master sang Local Storage đang dùng, đổi UUID tài khoản/org của master thành của tài khoản đó. Chiều chép chỉ là master → phụ, bản của master thắng; key chỉ tài khoản phụ có thì giữ nguyên. Không chép: thông tin đăng nhập, cache, analytics, đồng ý điều khoản, bản nháp, sidebar (đã có cơ chế riêng) và key mang UUID của tài khoản khác. Local Storage trước khi chép được giữ trong `ClaudeHop/settings-backups/` (5 bản gần nhất mỗi tài khoản). Các cài đặt nằm trong `config.json` hay `claude_desktop_config.json` vốn đã dùng chung, không cần chép.
+**Cài đặt Claude** (chế độ quyền / auto mode đã đồng ý, editor ưa thích, chế độ đã chọn theo thư mục, banner và hướng dẫn đã tắt…) nằm trong Local Storage, vốn được hoán đổi theo tài khoản; nhiều key còn gắn UUID tài khoản. Vì vậy mỗi lần vào tài khoản phụ (kể cả lần **Save Current Account…** đầu tiên), ClaudeHop chép mọi key của `claude.ai` trong snapshot của master sang Local Storage đang dùng, đổi UUID tài khoản/org của master thành của tài khoản đó. Chiều chép chỉ là master → phụ, nhưng có gộp ba chiều: ClaudeHop nhớ hash của bản đã chép lần trước trong `ClaudeHop/settings-base/<accountUuid>.json`, nên key nào bạn tự đổi trên tài khoản phụ mà master không đổi thì giữ bản của tài khoản phụ; key master vừa đổi thì lấy của master; key chỉ tài khoản phụ có thì giữ nguyên. Ngưỡng auto compact nằm trong `epitaxy-context-windows` (theo từng session) nên đi theo luôn. Không chép: thông tin đăng nhập, danh tính shell và chủ sở hữu đồng bộ (`shell:*`, `ccd-sync-*`, mang UUID tài khoản đang mở), quyền tạm của artifact, cache (nhánh/PR, code), mốc thời gian nội bộ, analytics, đồng ý điều khoản, bản nháp, sidebar (đã có cơ chế riêng) và key mang UUID của tài khoản khác. Bỏ ô **Cài đặt** của tài khoản thì không chép gì sang tài khoản đó. Local Storage trước khi chép được giữ trong `ClaudeHop/settings-backups/` (5 bản gần nhất mỗi tài khoản). Các cài đặt nằm trong `config.json` hay `claude_desktop_config.json` vốn đã dùng chung, không cần chép.
+
+Bỏ ô **Session** của một tài khoản thì nó ra khỏi việc chép qua lại và giữ nguyên bản session đang có; bật lại thì lần đồng bộ kế tiếp gộp hai bên như bình thường (bản sửa sau cùng thắng).
 
 **Stop Session Sync** ngừng chép qua lại; mỗi tài khoản giữ nguyên bản session hiện có (symlink cũ nếu còn được đổi thành bản sao thật). Đổi master thì lần đồng bộ sau lấy thư mục của master mới làm gốc, không mất session nào.
 

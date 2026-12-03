@@ -118,4 +118,32 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertTrue(reloaded.profiles.isEmpty)
         XCTAssertFalse(fm.fileExists(atPath: reloaded.snapshotDirectory(for: profile).path))
     }
+
+    func testMoveToReordersLikeTableDrag() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        for name in ["A", "B", "C"] {
+            try signIn(as: "acc-\(name.lowercased())", sharedSetting: "dark")
+            try store.saveCurrentLogin(into: nil, name: name)
+        }
+        try store.move(store.profiles[0], to: 3)
+        XCTAssertEqual(store.profiles.map(\.name), ["B", "C", "A"])
+        try store.move(store.profiles[2], to: 0)
+        XCTAssertEqual(ProfileStore(rootDirectory: storeDir).profiles.map(\.name), ["A", "B", "C"])
+    }
+
+    // Toggle chung của bản cũ được chuyển vào từng tài khoản rồi bỏ khỏi settings.json.
+    func testLegacyGlobalSyncTogglesMoveIntoEachProfile() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        try signIn(as: "acc-a", sharedSetting: "dark")
+        let a = try store.saveCurrentLogin(into: nil, name: "A")
+        try signIn(as: "acc-b", sharedSetting: "dark")
+        try store.saveCurrentLogin(into: nil, name: "B")
+        let settings = storeDir.appendingPathComponent("settings.json")
+        try Data(#"{"masterProfileID":"\#(a.id.uuidString)","syncSidebar":false}"#.utf8).write(to: settings)
+
+        let reloaded = ProfileStore(rootDirectory: storeDir)
+        XCTAssertEqual(reloaded.masterProfileID, a.id)
+        XCTAssertEqual(reloaded.profiles.map(\.syncOptions), Array(repeating: SyncOptions(sessions: true, sidebar: false, settings: true), count: 2))
+        XCTAssertFalse(try String(contentsOf: settings, encoding: .utf8).contains("syncSidebar"))
+    }
 }

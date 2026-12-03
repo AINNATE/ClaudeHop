@@ -88,6 +88,22 @@ final class SessionSyncTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: claudeDir.appendingPathComponent("local-agent-mode-sessions/acc-a").path))
     }
 
+    // Tài khoản tắt đồng bộ session giữ bản riêng: không nhận session mới của master, không gửi
+    // session của nó về master.
+    func testAccountWithSessionSyncOffKeepsItsOwnSessions() throws {
+        let (store, a, b) = try makeStore()
+        try store.setSyncOptions(SyncOptions(sessions: false, sidebar: true, settings: true), for: b)
+        try store.setMaster(a)
+        XCTAssertFalse(fm.fileExists(atPath: claudeDir.appendingPathComponent("claude-code-sessions/acc-b/org-b/local_a1.json").path))
+        XCTAssertFalse(fm.fileExists(atPath: claudeDir.appendingPathComponent("claude-code-sessions/acc-a/org-a/local_b1.json").path))
+
+        // Bật lại: lần đồng bộ kế tiếp gộp hai bên như bình thường.
+        try store.setSyncOptions(SyncOptions(), for: b)
+        try store.syncSessions()
+        XCTAssertEqual(try read("claude-code-sessions/acc-b/org-b/local_a1.json"), "a1")
+        XCTAssertEqual(try read("claude-code-sessions/acc-a/org-a/local_b1.json"), "b1")
+    }
+
     func testSessionsWrittenOnSecondaryReachMasterOnNextSync() throws {
         let (store, a, _) = try makeStore()
         try store.setMaster(a)

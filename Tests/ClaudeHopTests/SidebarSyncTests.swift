@@ -219,21 +219,54 @@ final class SidebarRoundTripTests: XCTestCase {
         XCTAssertEqual(backups.filter { $0.hasPrefix("acc-new-") }.count, 1)
     }
 
-    func testSettingsSyncCanBeTurnedOff() throws {
+    func testSettingsSyncCanBeTurnedOffPerAccount() throws {
         let store = ProfileStore(rootDirectory: storeDir)
-        XCTAssertTrue(store.syncsSettings)
         try signIn("acc-a", org: "org-a", groups: [])
         try LevelDB(directory: liveStorage).put([
             SidebarSync.storageKey("LSS-persisted.claude-code-preferred-editor"): XCTUnwrap(SidebarSync.encode(["value": "zed"])),
         ])
         try store.saveCurrentLogin(into: nil, name: "A")
-        try store.setSettingsSync(false)
-        XCTAssertFalse(ProfileStore(rootDirectory: storeDir).syncsSettings)
 
         try store.removeCurrentLogin()
         try signIn("acc-new", org: "org-new", groups: [])
-        try store.adoptCurrentLogin(into: nil, name: "New")
+        let added = try store.saveCurrentLogin(into: nil, name: "New")
+        XCTAssertTrue(added.syncOptions.settings)
+        var options = added.syncOptions
+        options.settings = false
+        try store.setSyncOptions(options, for: added)
+        XCTAssertEqual(ProfileStore(rootDirectory: storeDir).profile(forAccountUUID: "acc-new")?.syncOptions, options)
+
+        XCTAssertEqual(try store.pullSettingsFromMaster(intoLiveAccount: "acc-new"), 0)
         XCTAssertNil(try LevelDB(directory: liveStorage).get(SidebarSync.storageKey("LSS-persisted.claude-code-preferred-editor")))
+    }
+
+    // Lần sau: khoá tài khoản phụ tự sửa mà master không đổi thì giữ; khoá master vừa đổi thì nhận.
+    func testSettingsKeepSecondaryEditsUnlessMasterChanged() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        let editor = SidebarSync.storageKey("LSS-persisted.claude-code-preferred-editor")
+        let fast = SidebarSync.storageKey("LSS-persisted.fastMode")
+        try signIn("acc-a", org: "org-a", groups: [])
+        try LevelDB(directory: liveStorage).put([
+            editor: XCTUnwrap(SidebarSync.encode(["value": "zed"])),
+            fast: XCTUnwrap(SidebarSync.encode(["value": false])),
+        ])
+        let a = try store.saveCurrentLogin(into: nil, name: "A")
+        try store.removeCurrentLogin()
+        try signIn("acc-b", org: "org-b", groups: [])
+        let b = try store.adoptCurrentLogin(into: nil, name: "B")
+
+        // Trên acc-b đổi editor; còn master đổi fastMode.
+        try LevelDB(directory: liveStorage).put([editor: XCTUnwrap(SidebarSync.encode(["value": "vscode"]))])
+        try store.saveCurrentLogin(into: b, name: nil)
+        try store.restoreLogin(of: a)
+        try LevelDB(directory: liveStorage).put([fast: XCTUnwrap(SidebarSync.encode(["value": true]))])
+        try store.saveCurrentLogin(into: a, name: nil)
+
+        try store.restoreLogin(of: b)
+        try store.pullSettingsFromMaster(intoLiveAccount: "acc-b")
+        let live = LevelDB(directory: liveStorage)
+        XCTAssertEqual(try live.get(editor).flatMap(SidebarSync.decode) as? [String: String], ["value": "vscode"])
+        XCTAssertEqual(try live.get(fast).flatMap(SidebarSync.decode) as? [String: Bool], ["value": true])
     }
 
     func testSavingTheMasterItselfLeavesSidebarAlone() throws {
@@ -244,18 +277,18 @@ final class SidebarRoundTripTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: storeDir.appendingPathComponent("sidebar-base").path))
     }
 
-    func testSidebarSyncCanBeTurnedOff() throws {
+    func testSidebarSyncCanBeTurnedOffPerAccount() throws {
         let store = ProfileStore(rootDirectory: storeDir)
-        XCTAssertTrue(store.syncsSidebar)
         try signIn("acc-a", org: "org-a", groups: [["id": "g1", "name": "One"]])
         let a = try store.saveCurrentLogin(into: nil, name: "A")
-        try store.setSidebarSync(false)
-        XCTAssertFalse(ProfileStore(rootDirectory: storeDir).syncsSidebar)
 
-        // Tắt: tài khoản mới không nhận section của master.
+        // Tắt cho acc-b: nó không nhận section của master.
         try store.removeCurrentLogin()
         try signIn("acc-b", org: "org-b", groups: [["id": "own", "name": "Own"]])
-        let b = try store.adoptCurrentLogin(into: nil, name: "B")
+        var b = try store.saveCurrentLogin(into: nil, name: "B")
+        try store.setSyncOptions(SyncOptions(sessions: true, sidebar: false, settings: true), for: b)
+        b = try XCTUnwrap(store.profile(forAccountUUID: "acc-b"))
+        try store.pullSidebarFromMaster(intoLiveAccount: "acc-b")
         XCTAssertEqual(try groups(in: liveStorage, scope: "acc-b/org-b"), ["Own"])
 
         // Và section riêng của nó không bị đẩy về master.
@@ -274,10 +307,10 @@ final class SidebarRoundTripTests: XCTestCase {
         let b = try store.adoptCurrentLogin(into: nil, name: "B")
         XCTAssertEqual(try groups(in: liveStorage, scope: "acc-b/org-b"), ["One"])
 
-        try store.setSidebarSync(false)
+        try store.setSyncOptions(SyncOptions(sessions: true, sidebar: false, settings: true), for: b)
         try writeLiveGroups(scope: "acc-b/org-b", groups: [["id": "x", "name": "Made while off"]])
         try store.saveCurrentLogin(into: b, name: nil)
-        try store.setSidebarSync(true)
+        try store.setSyncOptions(SyncOptions(), for: b)
         try store.pushSidebarToMaster(from: b)
         XCTAssertEqual(try groups(in: masterStorage(store, a), scope: "acc-a/org-a"), ["One"])
 

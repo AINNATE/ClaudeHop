@@ -6,6 +6,20 @@ struct Profile: Codable, Identifiable, Equatable {
     // lastKnownAccountUuid của Claude lúc chụp snapshot; dùng để biết tài khoản nào đang đăng nhập.
     var accountUUID: String?
     var savedAt: Date
+    // Đồng bộ gì từ master vào tài khoản này (nil = bản cũ chưa đặt → bật hết). Không áp dụng cho
+    // chính master.
+    var sync: SyncOptions?
+
+    var syncOptions: SyncOptions { sync ?? SyncOptions() }
+}
+
+struct SyncOptions: Codable, Equatable {
+    // Dùng chung session Claude Code/Cowork với master.
+    var sessions = true
+    // Nhận section sidebar từ master và gộp chỉnh sửa section về master.
+    var sidebar = true
+    // Nhận cài đặt Claude (Local Storage, xem SettingsSync) từ master.
+    var settings = true
 }
 
 enum ProfileStoreError: LocalizedError {
@@ -33,14 +47,9 @@ final class ProfileStore {
 
     private(set) var profiles: [Profile] = []
 
-    // Tài khoản mà mọi tài khoản khác dùng chung session theo (nil = không đồng bộ).
+    // Tài khoản mà mọi tài khoản khác dùng chung session theo (nil = không đồng bộ). Mỗi tài khoản
+    // phụ chọn riêng đồng bộ gì qua Profile.sync.
     private(set) var masterProfileID: UUID?
-    // Có tự chép section sidebar giữa master và tài khoản phụ khi đổi tài khoản hay không
-    // (mặc định bật). Không ảnh hưởng việc đồng bộ session.
-    private(set) var syncsSidebar = true
-    // Có tự chép cài đặt Claude (Local Storage, xem SettingsSync) từ master sang tài khoản phụ
-    // hay không (mặc định bật).
-    private(set) var syncsSettings = true
     private var settingsURL: URL { rootDirectory.appendingPathComponent("settings.json") }
     var backupsDirectory: URL { rootDirectory.appendingPathComponent("session-backups", isDirectory: true) }
 
@@ -66,6 +75,11 @@ final class ProfileStore {
         return profiles.first { $0.accountUUID == uuid }
     }
 
+    // Tuỳ chọn đồng bộ của tài khoản; tài khoản chưa lưu thành profile thì mặc định bật hết.
+    func syncOptions(forAccount account: String) -> SyncOptions {
+        profile(forAccountUUID: account)?.syncOptions ?? SyncOptions()
+    }
+
     // MARK: - Index
 
     private func load() {
@@ -76,22 +90,35 @@ final class ProfileStore {
         if let settings = try? Data(contentsOf: settingsURL),
            let decoded = try? JSONDecoder().decode(Settings.self, from: settings) {
             masterProfileID = decoded.masterProfileID
-            syncsSidebar = decoded.syncSidebar ?? true
-            syncsSettings = decoded.syncSettings ?? true
+            migrateGlobalSyncToggles(sidebar: decoded.syncSidebar, settings: decoded.syncSettings)
         }
     }
 
     private struct Settings: Codable {
         var masterProfileID: UUID?
-        // nil = chưa từng đặt (file settings của bản cũ) → coi như bật.
+        // Toggle chung của bản cũ, chỉ còn để đọc một lần rồi chuyển vào từng profile.
         var syncSidebar: Bool?
         var syncSettings: Bool?
+    }
+
+    // Bản cũ có toggle chung cho sidebar/cài đặt: đã tắt thì tắt cho mọi profile chưa có tuỳ chọn
+    // riêng, rồi bỏ toggle chung khỏi settings.json.
+    private func migrateGlobalSyncToggles(sidebar: Bool?, settings: Bool?) {
+        guard sidebar != nil || settings != nil else { return }
+        for index in profiles.indices where profiles[index].sync == nil {
+            var options = SyncOptions()
+            options.sidebar = sidebar ?? true
+            options.settings = settings ?? true
+            profiles[index].sync = options
+        }
+        try? persist()
+        try? persistSettings()
     }
 
     private func persistSettings() throws {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(Settings(masterProfileID: masterProfileID, syncSidebar: syncsSidebar, syncSettings: syncsSettings)).write(to: settingsURL, options: .atomic)
+        try encoder.encode(Settings(masterProfileID: masterProfileID)).write(to: settingsURL, options: .atomic)
         try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsURL.path)
     }
 
@@ -108,23 +135,19 @@ final class ProfileStore {
         try syncSessions()
     }
 
-    // Bật/tắt tự đồng bộ section sidebar. Khi tắt, xoá các "base" đã nhớ: nếu sau này bật lại,
-    // chỉnh sửa section làm trong lúc tắt sẽ không bị coi là sửa từ master mà gộp ngược về master;
-    // tài khoản phụ chỉ gộp về master sau khi đã nhận lại sidebar mới từ master.
-    func setSidebarSync(_ enabled: Bool) throws {
-        guard enabled != syncsSidebar else { return }
-        syncsSidebar = enabled
-        try persistSettings()
-        if !enabled {
-            let bases = rootDirectory.appendingPathComponent("sidebar-base", isDirectory: true)
-            if fileManager.fileExists(atPath: bases.path) { try fileManager.removeItem(at: bases) }
+    // Đổi tuỳ chọn đồng bộ của một tài khoản; có hiệu lực từ lần đổi tài khoản kế tiếp. Tắt sidebar
+    // thì xoá "base" của tài khoản đó: nếu sau này bật lại, chỉnh sửa section làm trong lúc tắt
+    // không bị gộp ngược về master; tài khoản chỉ gộp về master sau khi nhận lại sidebar từ master.
+    func setSyncOptions(_ options: SyncOptions, for profile: Profile) throws {
+        guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+        let old = profiles[index].syncOptions
+        guard old != options else { return }
+        profiles[index].sync = options
+        try persist()
+        if old.sidebar, !options.sidebar, let account = profile.accountUUID {
+            let base = sidebarBaseURL(for: account)
+            if fileManager.fileExists(atPath: base.path) { try fileManager.removeItem(at: base) }
         }
-    }
-
-    func setSettingsSync(_ enabled: Bool) throws {
-        guard enabled != syncsSettings else { return }
-        syncsSettings = enabled
-        try persistSettings()
     }
 
     // Chép cài đặt Claude của master (snapshot Local Storage) sang Local Storage đang dùng của tài
@@ -132,8 +155,8 @@ final class ProfileStore {
     // mỗi tài khoản) để quay lại được nếu có gì sai.
     @discardableResult
     func pullSettingsFromMaster(intoLiveAccount account: String?) throws -> Int {
-        guard syncsSettings, let master = masterProfile, let masterAccount = master.accountUUID,
-              let account, account != masterAccount
+        guard let master = masterProfile, let masterAccount = master.accountUUID,
+              let account, account != masterAccount, syncOptions(forAccount: account).settings
         else { return 0 }
         let source = SidebarSync.leveldbDirectory(in: snapshotDirectory(for: master))
         let target = SidebarSync.leveldbDirectory(in: ClaudeDesktop.dataDirectory)
@@ -147,14 +170,30 @@ final class ProfileStore {
             otherAccounts: profiles.compactMap(\.accountUUID).filter { $0 != masterAccount && $0 != account }
         )
         try backUpLocalStorage(target, account: account)
-        return try SettingsSync.copy(from: source, to: target, mapping: mapping)
+        let baseURL = rootDirectory.appendingPathComponent("settings-base", isDirectory: true)
+            .appendingPathComponent("\(account).json")
+        let base = (try? Data(contentsOf: baseURL)).flatMap { try? JSONDecoder().decode(SettingsSync.Base.self, from: $0) } ?? [:]
+        let result = try SettingsSync.merge(from: source, to: target, mapping: mapping, base: base)
+        try createPrivateDirectory(baseURL.deletingLastPathComponent())
+        try JSONEncoder().encode(result.base).write(to: baseURL, options: .atomic)
+        try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: baseURL.path)
+        return result.written
     }
 
     private func backUpLocalStorage(_ directory: URL, account: String) throws {
         let root = rootDirectory.appendingPathComponent("settings-backups", isDirectory: true)
         try createPrivateDirectory(root)
-        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        try fileManager.copyItem(at: directory, to: root.appendingPathComponent("\(account)-\(stamp)", isDirectory: true))
+        // Có mili giây và tránh trùng tên: hai lần chép trong cùng một giây vẫn ra hai bản.
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        var destination = root.appendingPathComponent("\(account)-\(stamp)", isDirectory: true)
+        var suffix = 1
+        while fileManager.fileExists(atPath: destination.path) {
+            suffix += 1
+            destination = root.appendingPathComponent("\(account)-\(stamp)-\(suffix)", isDirectory: true)
+        }
+        try fileManager.copyItem(at: directory, to: destination)
         let mine = ((try? fileManager.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0.hasPrefix(account + "-") }.sorted()
         for name in mine.dropLast(5) {
             try? fileManager.removeItem(at: root.appendingPathComponent(name))
@@ -164,8 +203,8 @@ final class ProfileStore {
     // Chép section sidebar của master vào Local Storage đang dùng của Claude (tài khoản phụ),
     // và nhớ bản đã chép làm "base" để lần rời tài khoản này biết người dùng đã sửa gì.
     func pullSidebarFromMaster(intoLiveAccount account: String?) throws {
-        guard syncsSidebar, let master = masterProfile, let masterAccount = master.accountUUID,
-              let account, account != masterAccount
+        guard let master = masterProfile, let masterAccount = master.accountUUID,
+              let account, account != masterAccount, syncOptions(forAccount: account).sidebar
         else { return }
         let source = SidebarSync.leveldbDirectory(in: snapshotDirectory(for: master))
         let target = SidebarSync.leveldbDirectory(in: ClaudeDesktop.dataDirectory)
@@ -181,8 +220,8 @@ final class ProfileStore {
     // gộp ba chiều với base. Không làm gì nếu tài khoản chưa từng nhận sidebar từ master, nếu
     // không có thay đổi, hoặc nếu kết quả sẽ làm master từ có section thành rỗng.
     func pushSidebarToMaster(from profile: Profile) throws {
-        guard syncsSidebar, let master = masterProfile, let masterAccount = master.accountUUID,
-              let account = profile.accountUUID, account != masterAccount,
+        guard let master = masterProfile, let masterAccount = master.accountUUID,
+              let account = profile.accountUUID, account != masterAccount, syncOptions(forAccount: account).sidebar,
               let base = readJSON(sidebarBaseURL(for: account)) as? SidebarSync.Projection
         else { return }
         let source = SidebarSync.leveldbDirectory(in: snapshotDirectory(for: profile))
@@ -249,13 +288,14 @@ final class ProfileStore {
         return scopes.filter { seen.insert($0).inserted }
     }
 
-    // Đồng bộ session giữa master và mọi tài khoản phụ (chép qua lại, bản mới hơn thắng).
+    // Đồng bộ session giữa master và các tài khoản phụ có bật đồng bộ session (chép qua lại, bản
+    // mới hơn thắng). Tài khoản tắt đồng bộ giữ nguyên bản session riêng đang có.
     // Gọi lại nhiều lần không sao: thư mục org mới (vd tài khoản vừa đăng nhập lần đầu) sẽ được
     // đồng bộ ở lần sau.
     @discardableResult
     func syncSessions() throws -> SessionSync.Report {
         guard let master = masterProfile?.accountUUID else { return SessionSync.Report() }
-        let others = profiles.compactMap(\.accountUUID).filter { $0 != master }
+        let others = profiles.filter(\.syncOptions.sessions).compactMap(\.accountUUID).filter { $0 != master }
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         return try SessionSync.sync(
             master: master,
@@ -289,6 +329,16 @@ final class ProfileStore {
         if fileManager.fileExists(atPath: dir.path) {
             try fileManager.removeItem(at: dir)
         }
+    }
+
+    // Đưa profile tới vị trí `index` (tính trên danh sách trước khi rút profile ra, như kéo thả
+    // trong NSTableView). Chỉ đổi thứ tự hiển thị.
+    func move(_ profile: Profile, to index: Int) throws {
+        guard let from = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+        let item = profiles.remove(at: from)
+        let target = min(max(from < index ? index - 1 : index, 0), profiles.count)
+        profiles.insert(item, at: target)
+        try persist()
     }
 
     func move(_ profile: Profile, by offset: Int) throws {
