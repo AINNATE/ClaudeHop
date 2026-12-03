@@ -5,5 +5,5 @@ public enum BuildInfo {
     // Repository GitHub chứa các bản release (Info.plist CHUpdateRepository).
     public static let updateRepository = "AINNATE/ClaudeHop"
     // Khoá công khai Ed25519 (base64 của 32 byte) xác thực bản cập nhật; rỗng = không tự cài được.
-    public static let updatePublicKey = ""
+    public static let updatePublicKey = "dzEIMCLkV/WeOclOpakZoaB8F2aIJEybTtZVTbnySyw="
 }
