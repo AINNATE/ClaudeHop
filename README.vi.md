@@ -1,5 +1,7 @@
 # ClaudeHop
 
+[![CI](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml/badge.svg)](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml)
+
 [English](README.md) · Tiếng Việt
 
 Chuyển nhanh giữa nhiều tài khoản **Claude Desktop** chỉ bằng một cú bấm, vẫn giữ chung session, section sidebar và cài đặt giữa các tài khoản.
