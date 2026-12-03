@@ -8,6 +8,8 @@ Chuyển nhanh giữa nhiều tài khoản **Claude Desktop** chỉ bằng một
 
 Hỗ trợ **macOS** (app trên thanh menu), **Linux** và **Windows** (CLI `claudehop` + icon trên khay hệ thống).
 
+[**Tải về cho macOS, Windows hoặc Linux**](https://github.com/AINNATE/ClaudeHop/releases/latest)
+
 > ClaudeHop là dự án độc lập, không liên kết và không được Anthropic bảo trợ. "Claude" là nhãn hiệu của Anthropic.
 
 ## Tính năng
