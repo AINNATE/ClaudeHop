@@ -218,11 +218,17 @@ public enum SoftwareUpdate {
 
     public static let notesCharacterCap = 1200
 
-    // Bỏ dòng trailer của git (Co-Authored-By:...), gộp dòng trống, cắt độ dài cho vừa hộp thoại.
+    // Bỏ ký tự điều khiển (ESC, BEL, CR, C1...: `claudehop update` in ghi chú thẳng ra terminal, ngay trước câu hỏi
+    // cài đặt), bỏ dòng trailer của git (Co-Authored-By:...), gộp dòng trống, cắt độ dài cho vừa hộp thoại.
     public static func sanitizeNotes(_ raw: String?) -> String? {
         guard let raw else { return nil }
+        let printable = String(String.UnicodeScalarView(
+            raw.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.filter { scalar in
+                scalar == "\n" || scalar == "\t" || scalar.properties.generalCategory != .control
+            }
+        ))
         var kept: [String] = []
-        for line in raw.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false) {
+        for line in printable.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if let colon = trimmed.firstIndex(of: ":") {
                 let token = trimmed[..<colon]

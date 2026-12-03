@@ -46,6 +46,13 @@ final class SoftwareUpdateTests: XCTestCase {
         XCTAssertEqual(SoftwareUpdate.Platform.linux.packageName(version: "2.0"), "ClaudeHop-2.0-linux-x86_64.tar.gz")
     }
 
+    func testNotesDropTerminalControlCharacters() {
+        // ESC/CSI (C0 và C1), BEL, CR đơn lẻ có thể vẽ lại terminal trước câu hỏi [y/N] của `claudehop update`.
+        let raw = "## New\u{1B}[2J\u{1B}]0;title\u{07}\r\n- Fix\u{9B}31m bug\rhidden\n\tindented\u{0}\n✅ ok"
+        XCTAssertEqual(SoftwareUpdate.sanitizeNotes(raw), "## New[2J]0;title\n- Fix31m bughidden\n\tindented\n✅ ok")
+        XCTAssertNil(SoftwareUpdate.sanitizeNotes("\u{1B}\u{07}\r\n\u{9B}"))
+    }
+
     func testReleaseWithoutPackageOrSignatureCannotBeInstalled() throws {
         let unsigned = releaseJSON(tag: "v1.2.0", assets: ["ClaudeHop-1.2.0-windows-x64.zip"])
         let release = try XCTUnwrap(SoftwareUpdate.parseRelease(unsigned, repository: "owner/ClaudeHop", platform: .windows))
