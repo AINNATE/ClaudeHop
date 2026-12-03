@@ -41,6 +41,8 @@ tar -xzf ClaudeHop-*-linux-x86_64.tar.gz
 ./ClaudeHop-*-linux-x86_64/install.sh --autostart
 ```
 
+Gói release dành cho Linux x86_64 và cần `libcurl4` (hầu hết bản phân phối đã có sẵn).
+
 Hoặc build từ mã nguồn (cần [Swift](https://www.swift.org/install/linux/)):
 
 ```bash

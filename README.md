@@ -39,7 +39,7 @@ ClaudeHop keeps a saved sign-in for every account and swaps them for you. It can
 | Platform | Requirements |
 |---|---|
 | macOS | macOS 13 or later, Xcode Command Line Tools (to build) |
-| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)), [Swift 5.10+](https://www.swift.org/install/linux/) to build. For the tray: GTK 3 and AppIndicator. |
+| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)), x86_64 and `libcurl4` for the release package, or [Swift 5.10+](https://www.swift.org/install/linux/) to build. For the tray: GTK 3 and AppIndicator. |
 | Windows | Claude Desktop for Windows. To build from source: the Swift toolchain for Windows and Visual Studio Build Tools. |
 
 Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude`.
