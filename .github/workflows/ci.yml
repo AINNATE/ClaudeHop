@@ -2,10 +2,7 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      # Tạm thời: chạy CI trên nhánh này để kiểm tra workflow trước khi gộp; bỏ dòng này trước khi gộp.
-      - claude/ci-1
+    branches: [main]
   pull_request:
 
 # Mỗi nhánh / PR chỉ giữ lần chạy mới nhất (Actions trả tiền theo phút). Trên main không huỷ,
