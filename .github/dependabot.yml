@@ -1,0 +1,26 @@
+# Dependabot: mở PR cập nhật cho action đã ghim SHA trong .github/workflows và cho gói Swift.
+# PR của Dependabot chạy CI như PR từ fork: token chỉ đọc, không có secret.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Chờ vài ngày sau khi bản mới ra: bản bị chiếm quyền thường bị phát hiện và gỡ trong thời gian đó.
+    cooldown:
+      default-days: 7
+    # Gộp mọi action vào một PR mỗi tuần; bản major vẫn tách riêng để review kỹ.
+    groups:
+      actions:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: ci
+
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps

@@ -23,8 +23,11 @@ on:
         required: false
         default: 'macos,linux,windows'
 
-permissions:
-  contents: read
+# Không có trigger nào chạy code từ fork (không pull_request / pull_request_target): chỉ người có quyền
+# push mới khởi động được workflow này. Mặc định không cấp quyền gì; mỗi job tự xin quyền tối thiểu,
+# chỉ job `publish` (tag v*) có `contents: write`. Action ghim theo commit SHA (Dependabot cập nhật);
+# workflow không dùng actions/cache để gói phát hành không lấy gì từ cache mà run khác ghi.
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -34,12 +37,16 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.plan.outputs.version }}
       publish: ${{ steps.plan.outputs.publish }}
       platforms: ${{ steps.plan.outputs.platforms }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: plan
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -71,10 +78,14 @@ jobs:
     if: contains(needs.prepare.outputs.platforms, 'macos')
     runs-on: macos-15
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: ./scripts/stamp-version.sh "$VERSION"
       - name: Build ClaudeHop.app (Apple Silicon + Intel, ad-hoc signed)
         run: ./scripts/build-app.sh --universal
@@ -87,7 +98,7 @@ jobs:
           mkdir -p dist
           ditto -c -k --keepParent "$app" "dist/ClaudeHop-$VERSION-macos.zip"
           ls -l dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package-macos
           path: dist/*
@@ -100,13 +111,17 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2-noble
     timeout-minutes: 30
+    permissions:
+      contents: read
     defaults:
       run:
         shell: bash
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - run: ./scripts/stamp-version.sh "$VERSION"
       - name: Build and package (Swift libraries linked statically)
         run: ./scripts/package-linux.sh "$VERSION"
@@ -119,7 +134,7 @@ jobs:
           HOME="$home" "$home/ClaudeHop-$VERSION-linux-x86_64/install.sh"
           [[ "$(HOME="$home" "$home/.local/bin/claudehop" version)" == "claudehop $VERSION" ]]
           [[ "$(cat "$home/.local/lib/claudehop/version.txt")" == "$VERSION" ]]
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package-linux
           path: build/linux/*.tar.gz
@@ -131,10 +146,14 @@ jobs:
     if: contains(needs.prepare.outputs.platforms, 'windows')
     runs-on: windows-2022
     timeout-minutes: 45
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       # Cùng toolchain với ci.yml (windows-2022: STL của VS mới hơn làm hỏng swift-crypto).
       - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         with:
@@ -146,7 +165,7 @@ jobs:
       - name: Build and package
         shell: pwsh
         run: ./scripts/windows/build.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: package-windows
           path: build/windows/ClaudeHop-*-windows-x64.zip
@@ -193,11 +212,11 @@ jobs:
       # Hai điều kiện độc lập: output của prepare và ref thật của run phải cùng là tag v*.
       PUBLISH: ${{ needs.prepare.outputs.publish == 'true' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Script của ref này chạy cùng khoá ký: không để token git nằm lại trong .git/config.
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: package-*
           path: dist
@@ -238,7 +257,7 @@ jobs:
           (cd dist && sha256sum ClaudeHop-* | tee -a "$GITHUB_STEP_SUMMARY")
 
       - name: Upload signed packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: signed-packages-${{ needs.prepare.outputs.version }}
           path: dist/*
@@ -256,8 +275,9 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      # Giữ credential: bước tạo Release `git fetch` tag có chú thích (repo còn private).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: signed-packages-${{ needs.prepare.outputs.version }}
           path: dist
