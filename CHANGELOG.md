@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-05
 
 First public release. ClaudeHop is now open source under the Apache License 2.0,
 with builds for macOS, Windows and Linux.
