@@ -11,8 +11,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-permissions:
-  contents: read
+# Repo public: PR từ fork chạy qua `pull_request` (không bao giờ `pull_request_target`), nên GitHub chỉ
+# cấp token đọc và không đưa secret nào. Workflow này không dùng secret; mặc định không cấp quyền gì,
+# từng job chỉ xin `contents: read`. Action bên thứ ba ghim theo commit SHA (Dependabot cập nhật).
+# Không đưa `${{ }}` lấy từ dữ liệu người gửi (tiêu đề PR, tên nhánh...) vào `run:`; cần thì qua env.
+permissions: {}
 
 jobs:
   macos:
@@ -21,8 +24,13 @@ jobs:
     # cùng image macOS 26 / Xcode.
     runs-on: macos-26-intel
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bước sau chạy code của PR: không để token git lại trên đĩa.
+          persist-credentials: false
 
       # Khoá cache theo phiên bản Swift: .build của compiler khác không dùng lại được.
       - name: Swift version
@@ -47,6 +55,8 @@ jobs:
     name: Linux
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     container: swift:6.1
     steps:
       # linux-smoke-test.sh cần pgrep/pkill (procps); python3 để kiểm tra cú pháp tray.
@@ -56,6 +66,9 @@ jobs:
           apt-get install -y --no-install-recommends procps python3
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bước sau chạy code của PR: không để token git lại trên đĩa.
+          persist-credentials: false
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -82,6 +95,8 @@ jobs:
     # là 21 nên C++ của swift-crypto không build (STL1000). windows-2022 dùng VS 2022 (MSVC 14.44).
     runs-on: windows-2022
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         with:
@@ -89,6 +104,9 @@ jobs:
           swift-build: 6.4.3-RELEASE
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Bước sau chạy code của PR: không để token git lại trên đĩa.
+          persist-credentials: false
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
