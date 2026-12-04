@@ -1,0 +1,103 @@
+name: Bug report
+description: Something in ClaudeHop doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        > [!WARNING]
+        > **Remove private data before you post.** This issue is public. Logs, `config.json` and screenshots can contain OAuth tokens, email addresses, account UUIDs and organization names. Replace them with placeholders such as `<token>` or `<email>`.
+
+        Security problems (for example, a way to leak saved sign-ins or bypass update signature checks) must **not** be reported here. Use [private vulnerability reporting](https://github.com/AINNATE/ClaudeHop/security/advisories/new) instead, as described in [SECURITY.md](https://github.com/AINNATE/ClaudeHop/blob/main/SECURITY.md).
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      description: For example "macOS 15.6", "Windows 11 24H2" or "Ubuntu 24.04 (GNOME)".
+    validations:
+      required: true
+  - type: input
+    id: claudehop-version
+    attributes:
+      label: ClaudeHop version
+      description: Shown under **About** in the ClaudeHop menu, or run `claudehop version` (`claudehop-cli version` on macOS). For a source build, give the commit.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: claude-desktop-version
+    attributes:
+      label: Claude Desktop version
+      description: In Claude Desktop, open **About Claude**. On Linux, also name the community build you use (for example claude-desktop-debian).
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install ClaudeHop?
+      options:
+        - Release package from GitHub Releases
+        - Built from source
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does the problem happen?
+      multiple: true
+      options:
+        - Menu bar app (macOS)
+        - Tray app (Windows or Linux)
+        - Command line (claudehop)
+        - Switching accounts
+        - Sync (sessions, sections or settings)
+        - Updates
+        - Installation
+        - Translation / UI text
+        - Other
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Save two accounts, "Work" and "Personal"
+        2. Turn on Sessions sync for "Personal"
+        3. Switch to "Personal"
+        4. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: |
+        Paste relevant output, with tokens, emails and account IDs removed. Useful sources: the command's output (add `--json` for details), Console.app filtered on "ClaudeHop" (macOS), `%APPDATA%\ClaudeHop\claudehop.log` (Windows), or the terminal you started `claudehop-tray` from (Linux).
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the [existing issues](https://github.com/AINNATE/ClaudeHop/issues) and this is not a duplicate.
+          required: true
+        - label: I removed tokens, email addresses, account IDs and other private data from everything above.
+          required: true
