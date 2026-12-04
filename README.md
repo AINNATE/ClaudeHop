@@ -6,7 +6,7 @@
 
 **A Claude Desktop account switcher: switch between multiple Claude accounts in one click on macOS, Windows and Linux, while sharing Claude Code sessions, sidebar sections and settings across them.**
 
-[**Download for macOS, Windows or Linux**](https://github.com/AINNATE/ClaudeHop/releases/latest) · [Install](#installation) · [Usage](#usage) · [Command line](#command-line)
+[**Download for macOS, Windows or Linux**](https://github.com/AINNATE/ClaudeHop/releases/latest) · [Install](#installation) · [Usage](#usage) · [Command line](#command-line) · [Changelog](CHANGELOG.md)
 
 [![CI](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml/badge.svg)](https://github.com/AINNATE/ClaudeHop/actions/workflows/ci.yml)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
@@ -36,7 +36,7 @@ ClaudeHop is a free, open-source menu bar and system tray app that keeps a saved
 - **Native on every platform.**
   - macOS: a menu bar app.
   - Linux and Windows: a system tray app.
-  - Everywhere: a full `claudehop` command-line tool.
+  - Everywhere: a full `claudehop` command-line tool (included in the Linux and Windows packages; built from source on macOS).
 - **English and Vietnamese UI.** The UI follows your system language by default.
 - **Signed self-updates** on macOS, Linux and Windows, from releases built by GitHub Actions.
 
@@ -44,11 +44,11 @@ ClaudeHop is a free, open-source menu bar and system tray app that keeps a saved
 
 | Platform | Requirements |
 |---|---|
-| macOS | macOS 13 or later, Xcode Command Line Tools (to build) |
-| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)), x86_64 and `libcurl4` for the release package, or [Swift 5.10+](https://www.swift.org/install/linux/) to build. For the tray: GTK 3 and AppIndicator. |
-| Windows | Claude Desktop for Windows. To build from source: the Swift toolchain for Windows and Visual Studio Build Tools. |
+| macOS | macOS 13 or later (Apple silicon or Intel). To build from source: Xcode Command Line Tools with Swift 5.10 or later. |
+| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)). The release package needs x86_64, glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 39 or newer) and libcurl 4; on older distributions, build from source with [Swift 5.10+](https://www.swift.org/install/linux/). For the tray: Python 3 with GTK 3 and AppIndicator bindings, and a panel that shows StatusNotifier icons (on GNOME, the AppIndicator extension). |
+| Windows | Windows 10 or 11 (x64) with Claude Desktop for Windows. To build from source: [Swift for Windows](https://www.swift.org/install/windows/) and Visual Studio 2022 Build Tools (CI uses Swift 6.4.3). |
 
-Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude`.
+Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude` (or `$XDG_CONFIG_HOME/Claude`).
 
 ## Installation
 
@@ -66,7 +66,15 @@ Then follow the steps for your platform below. Installed packages keep themselve
 
 ### macOS
 
-Unzip `ClaudeHop-<version>-macos.zip` and move `ClaudeHop.app` to `/Applications`. The app is not notarized by Apple, so the first time macOS blocks it: open **System Settings ▸ Privacy & Security** and choose **Open Anyway**.
+Unzip `ClaudeHop-<version>-macos.zip` and move `ClaudeHop.app` to `/Applications`.
+
+ClaudeHop is not notarized by Apple, so macOS blocks it the first time you open it. On macOS 15 (Sequoia) and later:
+
+1. Open `ClaudeHop.app`. macOS says it could not verify the app; click **Done**.
+2. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about ClaudeHop. Confirm with your password or Touch ID.
+3. Open `ClaudeHop.app` again and click **Open Anyway**.
+
+macOS remembers this choice, and updates installed by ClaudeHop open without asking. On macOS 13 and 14 you can instead Control-click the app, choose **Open**, then **Open** again. The **Open Anyway** button only appears for about an hour after macOS blocks the app: if it's gone, open the app again first.
 
 Or build from source:
 
@@ -76,7 +84,7 @@ cd ClaudeHop
 ./scripts/build-app.sh --install
 ```
 
-This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it.
+This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it. A copy you build yourself is not quarantined, so macOS opens it without the steps above.
 
 ### Linux
 
@@ -95,27 +103,39 @@ cd ClaudeHop
 ./scripts/install-linux.sh --autostart
 ```
 
-Both install to `~/.local` and need no `sudo`. The tray icon also needs these packages (Debian, Ubuntu, Kali):
+Both install to `~/.local` (`claudehop` and `claudehop-tray` in `~/.local/bin`) and need no `sudo`. `--autostart` starts the tray when you log in. The tray icon also needs these packages (Debian, Ubuntu, Kali):
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
 ```
 
-To uninstall, run `./scripts/install-linux.sh --uninstall`. Your saved accounts are kept.
+ClaudeHop starts Claude Desktop with the first of these it finds: `claude-desktop`, `Claude`, `claude-desktop.AppImage` or `Claude.AppImage` on your `PATH`, in `~/.local/bin` or in `~/Applications`, or the `Exec=` line of a Claude `.desktop` file. If yours is elsewhere, set `CLAUDEHOP_CLAUDE_COMMAND` (for example `~/Apps/Claude.AppImage`) in your session environment.
+
+To uninstall, run `install.sh --uninstall` from the extracted package, or `./scripts/install-linux.sh --uninstall` from a source checkout. Your saved accounts are kept in `~/.config/ClaudeHop`.
 
 ### Windows
 
-Download `ClaudeHop-<version>-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases), extract it, and run this in PowerShell from that folder:
+Download `ClaudeHop-<version>-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases). ClaudeHop is not code-signed, so unblock the zip before you extract it, or Microsoft Defender SmartScreen stops the app with "Windows protected your PC": right-click the zip, choose **Properties**, tick **Unblock** and click **OK**. In PowerShell you can run `Unblock-File .\ClaudeHop-<version>-windows-x64.zip` instead.
+
+Extract the zip and run this in PowerShell from the extracted folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -LaunchAtLogin
 ```
 
-This installs to `%LOCALAPPDATA%\Programs\ClaudeHop` and adds a Start Menu shortcut. Admin rights are not needed. Add `-AddToPath` to put `claudehop` on your `PATH`.
+This installs to `%LOCALAPPDATA%\Programs\ClaudeHop`, adds a Start Menu shortcut and starts the tray. Admin rights are not needed. `-LaunchAtLogin` starts the tray when you sign in to Windows, and `-AddToPath` puts `claudehop` on your `PATH`.
 
-To uninstall, run `.\uninstall.ps1` from the install folder. Your saved accounts are kept unless you add `-RemoveData`.
+If SmartScreen still shows "Windows protected your PC", click **More info**, then **Run anyway**. If Smart App Control is turned on, Windows may block unsigned apps such as ClaudeHop without that option.
 
-To build from source, run `powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1`.
+To uninstall, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Programs\ClaudeHop\uninstall.ps1"
+```
+
+Your saved accounts are kept unless you add `-RemoveData`.
+
+To build from source, run `powershell -ExecutionPolicy Bypass -File scripts\windows\build.ps1`. It writes the zip to `build\windows\`.
 
 ## Usage
 
@@ -130,7 +150,7 @@ The first account you save becomes the **master**.
 
 ### Managing accounts and sync
 
-Open **Manage Accounts…** (⌘, on macOS). Each account has a row with a master selector and three sync options:
+On macOS and Windows, open **Manage Accounts…** (⌘, on macOS). Each account has a row with a master selector and three sync options. On Linux, the tray menu has the same choices under **Master Account** and **What Each Account Syncs**.
 
 | Option | What it does |
 |---|---|
@@ -138,7 +158,7 @@ Open **Manage Accounts…** (⌘, on macOS). Each account has a row with a maste
 | **Sections** | Receives sidebar sections from the master. Section edits made on this account are merged back into the master. |
 | **Settings** | Receives Claude preferences from the master. Changes you make on this account are kept unless the master changes the same setting. |
 
-For example, one account can sync everything while another shares sessions but keeps its own sidebar. Changes take effect on the next switch. The same window lets you rename, delete or drag to reorder accounts, and **Stop Session Sync…** separates the accounts again.
+For example, one account can sync everything while another shares sessions but keeps its own sidebar. Changes take effect on the next switch. The same window lets you rename, delete and reorder accounts (drag the rows on macOS, use the ↑ and ↓ buttons on Windows), and **Stop Session Sync…** separates the accounts again. On Linux, use `claudehop rename` and `claudehop delete` for that.
 
 ### Command line
 
@@ -148,20 +168,30 @@ claudehop switch Work                # switch by name, list number or UUID prefi
 claudehop save Personal              # save the signed-in account
 claudehop master Personal            # choose the master
 claudehop sync-options Work --sidebar off
+claudehop status                     # signed-in account, master and data folders
 claudehop update                     # install a new release (asks first); --check only checks
 claudehop help                       # all commands and flags
 ```
 
-Add `--json` for machine-readable output. On macOS the command is installed as `claudehop-cli`, so it doesn't clash with the app on case-insensitive volumes.
+Add `--json` for machine-readable output (`list`, `status`, `sync-options`, `update`).
+
+The Linux and Windows packages include `claudehop`. The macOS package contains only the menu bar app; to use the command line on macOS, build it from a source checkout and put it on your `PATH`:
+
+```bash
+swift build -c release --product claudehop-cli
+cp .build/release/claudehop-cli /usr/local/bin/   # or any folder on your PATH
+```
+
+On macOS the command is named `claudehop-cli` so it doesn't clash with the app on case-insensitive volumes.
 
 ### Language
 
-Choose **Settings ▸ Language**:
+On macOS and Windows, choose **Settings ▸ Language**:
 
-- **System Default** (default) uses your system language if it is supported, otherwise English. On Linux this follows `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`. On Windows it follows your Windows display language.
+- **System Default** (default) uses your system language if it is supported, otherwise English. On Windows it follows your Windows display language.
 - **English** or **Tiếng Việt** fixes the UI to that language.
 
-On Windows the tray and the `claudehop` command share this choice (stored in `%LOCALAPPDATA%\ClaudeHop.plist`).
+On Windows the tray and the `claudehop` command share this choice (stored in `%LOCALAPPDATA%\ClaudeHop.plist`). On Linux the tray and the command always follow `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`.
 
 ### Updates
 
@@ -173,7 +203,7 @@ Releases are built by GitHub Actions from a version tag, not on anyone's compute
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 | Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 
-The menu bar app (macOS) and the tray (Linux, Windows) check [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) once a day; turn this off under **Check for Updates Automatically**. You can also choose **Check for Updates…**, or run `claudehop update --check`. When a new version is available, ClaudeHop tells you and installs it only after you confirm. `claudehop update` also asks first; add `--yes` to skip the question.
+The menu bar app (macOS) and the tray (Linux, Windows) check [GitHub Releases](https://github.com/AINNATE/ClaudeHop/releases) once a day. On macOS and Windows you can turn this off under **Settings ▸ Check for Updates Automatically**; the Linux tray has no such switch yet. You can also choose **Check for Updates…**, or run `claudehop update --check`. When a new version is available, ClaudeHop tells you and installs it only after you confirm. `claudehop update` also asks first; add `--yes` to skip the question.
 
 An update is installed only if all these checks pass:
 
@@ -217,7 +247,15 @@ Saved tokens stay encrypted with the operating system's key store (Keychain, lib
 | Linux | `~/.config/Claude` | `~/.config/ClaudeHop` |
 | Windows | `%APPDATA%\Claude` | `%APPDATA%\ClaudeHop` |
 
-The ClaudeHop folder holds the saved sign-ins and the backups (`session-backups/`, `settings-backups/`, `sidebar-history/`).
+On Linux both folders follow `$XDG_CONFIG_HOME` when it is set. On Windows, if Claude Desktop was installed as an MSIX package and `%APPDATA%\Claude` has no data, ClaudeHop uses `%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude` instead.
+
+The ClaudeHop folder holds the saved sign-ins and the backups (`session-backups/`, `settings-backups/`, `sidebar-history/`). **Show Data Folder** in the menu opens it, and `claudehop status` prints both folders.
+
+| Environment variable | Effect |
+|---|---|
+| `CLAUDEHOP_CLAUDE_DATA_DIR` | Use this folder as Claude Desktop's data folder (for tests or an unusual install). |
+| `CLAUDEHOP_DATA_DIR` | Keep ClaudeHop's own data in this folder. |
+| `CLAUDEHOP_CLAUDE_COMMAND` | Linux: the command that starts Claude Desktop. Windows: the full path of Claude's `.exe`. |
 
 ## Limitations
 
@@ -256,11 +294,11 @@ On Windows, run `scripts\windows\test.ps1`, then `smoke-test.ps1` (CLI) and `tra
 | `Sources/ClaudeHopCore/` | Platform-independent core (Foundation only): saved sign-ins, sync, account switching |
 | `Sources/ClaudeHopCLI/`, `Sources/ClaudeHopCommand/` | The `claudehop` command-line tool |
 | `Sources/ClaudeHop/` | macOS menu bar app |
-| `linux/` | Linux tray app and installer |
+| `linux/` | Linux tray app (the installer is `scripts/install-linux.sh`) |
 | `Sources/ClaudeHopWindows/`, `Sources/ClaudeHopTray/`, `scripts/windows/` | Windows: quitting and launching Claude, the tray app, build, install and test scripts |
 | `Tests/` | Unit and integration tests |
 
-Quitting and launching Claude is platform-specific, behind the `ClaudeAppController` protocol. User-facing strings go through `L("<English text>")`. Translations live in `Resources/<lang>.lproj/Localizable.strings`, and a test fails when a translation is missing.
+Quitting and launching Claude is platform-specific, behind the `ClaudeAppController` protocol. User-facing strings go through `L("<English text>")`. Translations live in `Resources/<lang>.lproj/Localizable.strings`, and a test fails when a Vietnamese translation is missing.
 
 ### Releasing
 
@@ -269,13 +307,13 @@ Quitting and launching Claude is platform-specific, behind the `ClaudeAppControl
 git push origin HEAD v1.2.0           # starts the release workflow
 ```
 
-`release.sh` builds nothing and pushes nothing. Pushing the tag starts `.github/workflows/release.yml`, which builds the three packages, signs each one with the `UPDATE_SIGNING_KEY` secret and creates the GitHub Release, using the tag's message as the release notes. Running the workflow by hand (**Actions ▸ Release ▸ Run workflow**) is a dry run: it builds the packages, signs them with a throwaway key (never the real one, which only tag runs receive), uploads them as artifacts, and creates no release.
+Move the entries under "Unreleased" in [CHANGELOG.md](CHANGELOG.md) to the new version first; that section makes a good `notes.md`. `release.sh` builds nothing and pushes nothing. Pushing the tag starts `.github/workflows/release.yml`, which builds the three packages, signs each one with the `UPDATE_SIGNING_KEY` secret and creates the GitHub Release, using the tag's message as the release notes. Running the workflow by hand (**Actions ▸ Release ▸ Run workflow**) is a dry run: it builds the packages, signs them with a throwaway key (never the real one, which only tag runs receive), uploads them as artifacts, and creates no release.
 
-The signing key is created once with `scripts/update-signing-key.sh generate`. It writes the public key to `Resources/UpdatePublicKey.txt` (built into every package) and prints the command that stores the private key as the secret. Keep a backup of the private key: without it, installed copies can no longer verify and receive updates.
+The signing key is created once with `scripts/update-signing-key.sh generate` (needs OpenSSL 3; on macOS, `brew install openssl@3`). It writes the public key to `Resources/UpdatePublicKey.txt` (built into every package) and prints the command that stores the private key as the secret. Keep a backup of the private key: without it, installed copies can no longer verify and receive updates.
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. To report a security issue, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security issue, follow [SECURITY.md](SECURITY.md) and do not open a public issue. Changes in each release are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
