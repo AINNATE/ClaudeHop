@@ -91,8 +91,19 @@ public enum ClaudeDesktop {
     }
 
     public static func currentAccountUUID() -> String? {
-        guard let value = readConfig()?[accountUUIDKey] as? String, !value.isEmpty else { return nil }
+        guard let value = readConfig()?[accountUUIDKey] as? String, isValidAccountID(value) else { return nil }
         return value
+    }
+
+    // UUID tài khoản được ghép vào tên file/thư mục (sidebar-base/<uuid>.json, settings-backups,
+    // claude-code-sessions/<uuid>) và dùng để thay chuỗi trong cài đặt chép từ master: chỉ nhận chữ,
+    // số, "-" và "_", để giá trị lạ trong config.json ("../x", "a\b", "") không đi ra ngoài thư mục
+    // hay làm hỏng việc thay chuỗi. Claude ghi UUID thường (8-4-4-4-12 chữ hex).
+    public static func isValidAccountID(_ value: String) -> Bool {
+        (1...128).contains(value.utf8.count) && value.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A)
+                || byte == 0x2D || byte == 0x5F
+        }
     }
 
     // JSONSerialization indent 2 dấu cách; đổi sang tab cho giống file gốc của Claude.

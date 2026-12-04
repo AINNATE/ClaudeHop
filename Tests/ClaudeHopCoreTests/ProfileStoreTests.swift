@@ -114,6 +114,19 @@ final class ProfileStoreTests: XCTestCase {
         #endif
     }
 
+    // lastKnownAccountUuid lạ (đi ra ngoài thư mục khi ghép vào đường dẫn) bị coi như chưa đăng nhập.
+    func testAccountIDFromConfigMustBeAPlainIdentifier() throws {
+        XCTAssertTrue(ClaudeDesktop.isValidAccountID("0b4c3a1e-7f2d-4c55-9b1a-2f6e8d9c0a11"))
+        XCTAssertTrue(ClaudeDesktop.isValidAccountID("acc-a"))
+        for bad in ["", "../escape", "a/b", #"a\b"#, ".", "..", "a b", "é", String(repeating: "a", count: 129)] {
+            XCTAssertFalse(ClaudeDesktop.isValidAccountID(bad), bad)
+        }
+        try ClaudeDesktop.writeConfig(["lastKnownAccountUuid": "../../outside"])
+        XCTAssertNil(ClaudeDesktop.currentAccountUUID())
+        try signIn(as: "acc-a", sharedSetting: "dark")
+        XCTAssertEqual(ClaudeDesktop.currentAccountUUID(), "acc-a")
+    }
+
     func testFirstSavedAccountBecomesMaster() throws {
         let store = ProfileStore(rootDirectory: storeDir)
         try signIn(as: "acc-a", sharedSetting: "dark")
