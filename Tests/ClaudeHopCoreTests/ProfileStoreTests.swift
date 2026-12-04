@@ -93,6 +93,27 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(ClaudeDesktop.readConfig()?["darkMode"] as? String, "dark")
     }
 
+    // Thư mục dữ liệu có sẵn với quyền rộng (bản cũ, hay update-state.json ghi trước) được thu lại 0700.
+    func testExistingDataFolderIsMadePrivate() throws {
+        #if os(Windows)
+        throw XCTSkip("POSIX permissions only")
+        #else
+        let snapshots = storeDir.appendingPathComponent("profiles", isDirectory: true)
+        try fm.createDirectory(at: snapshots, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: storeDir.path)
+        _ = ProfileStore(rootDirectory: storeDir)
+        for url in [storeDir!, snapshots] {
+            let mode = try XCTUnwrap(fm.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+            XCTAssertEqual(mode & 0o777, 0o700, url.path)
+        }
+
+        let fresh = storeDir.appendingPathComponent("update-only", isDirectory: true)
+        UpdateState().save(to: UpdateState.url(in: fresh))
+        let mode = try XCTUnwrap(fm.attributesOfItem(atPath: fresh.path)[.posixPermissions] as? Int)
+        XCTAssertEqual(mode & 0o077, 0)
+        #endif
+    }
+
     func testFirstSavedAccountBecomesMaster() throws {
         let store = ProfileStore(rootDirectory: storeDir)
         try signIn(as: "acc-a", sharedSetting: "dark")

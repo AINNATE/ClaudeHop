@@ -69,6 +69,10 @@ public final class ProfileStore {
         self.rootDirectory = rootDirectory
         try? createPrivateDirectory(rootDirectory)
         try? createPrivateDirectory(snapshotsDirectory)
+        // createDirectory không đổi quyền của thư mục đã có (bản cũ, MultiClaude, hay tạo trước bởi
+        // UpdateState): ép lại 0700, vì trong đó là cookie và token đã lưu của mọi tài khoản.
+        restrictToOwner(rootDirectory)
+        restrictToOwner(snapshotsDirectory)
         load()
     }
 
@@ -482,5 +486,15 @@ public final class ProfileStore {
 
     private func createPrivateDirectory(_ url: URL) throws {
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    }
+
+    // Windows: quyền theo ACL kế thừa từ hồ sơ người dùng (%APPDATA%), không có bit POSIX để ép.
+    private func restrictToOwner(_ url: URL) {
+        #if !os(Windows)
+        guard let mode = (try? fileManager.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int,
+              mode & 0o077 != 0
+        else { return }
+        try? fileManager.setAttributes([.posixPermissions: mode & 0o700], ofItemAtPath: url.path)
+        #endif
     }
 }
