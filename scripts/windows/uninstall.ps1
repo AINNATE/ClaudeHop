@@ -14,6 +14,10 @@ Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" 
 
 if (Test-Path $InstallDir) {
     $target = (Resolve-Path $InstallDir).Path
+    # -InstallDir trỏ nhầm (vd thư mục người dùng) thì không xoá đệ quy: chỉ gỡ thư mục có exe của ClaudeHop.
+    if (-not ((Test-Path -LiteralPath (Join-Path $target "ClaudeHopTray.exe")) -or (Test-Path -LiteralPath (Join-Path $target "claudehop.exe")))) {
+        throw "$target does not look like a ClaudeHop install (no ClaudeHopTray.exe or claudehop.exe); not removing it"
+    }
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
     if ($userPath) {
         $parts = @($userPath -split ";" | Where-Object { $_ -and $_ -ne $target })
