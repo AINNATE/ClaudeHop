@@ -64,7 +64,7 @@ Get the package for your platform from the [latest release](https://github.com/A
 
 | Platform | Download |
 |---|---|
-| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.zip` |
+| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.dmg` (signed and notarized), or `ClaudeHop-<version>-macos.zip` |
 | Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
@@ -72,9 +72,9 @@ Then follow the steps for your platform below. Installed packages keep themselve
 
 ### macOS
 
-Unzip `ClaudeHop-<version>-macos.zip` and move `ClaudeHop.app` to `/Applications`.
+Open `ClaudeHop-<version>-macos.dmg` and drag `ClaudeHop.app` to the **Applications** folder. The app in the DMG is signed with a Developer ID and notarized by Apple, so it opens like any other app.
 
-ClaudeHop is not notarized by Apple, so macOS blocks it the first time you open it. On macOS 15 (Sequoia) and later:
+The `.zip` package holds an ad-hoc signed copy of the same app (it is what installed copies use to update themselves). If you install from the zip, unzip it and move `ClaudeHop.app` to `/Applications`. macOS blocks this copy the first time you open it. On macOS 15 (Sequoia) and later:
 
 1. Open `ClaudeHop.app`. macOS says it could not verify the app; click **Done**.
 2. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about ClaudeHop. Confirm with your password or Touch ID.
@@ -90,7 +90,7 @@ cd ClaudeHop
 ./scripts/build-app.sh --install
 ```
 
-This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it. A copy you build yourself is not quarantined, so macOS opens it without the steps above.
+This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it. A copy you build yourself is not quarantined, so macOS opens it without the zip steps above.
 
 ### Linux
 

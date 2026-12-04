@@ -64,7 +64,7 @@ Tải gói cho nền tảng của bạn từ [bản phát hành mới nhất](ht
 
 | Nền tảng | Gói |
 |---|---|
-| macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.zip` |
+| macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.dmg` (đã ký và notarize), hoặc `ClaudeHop-<version>-macos.zip` |
 | Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
@@ -72,9 +72,9 @@ Sau đó làm theo các bước cho nền tảng của bạn bên dưới. Bản
 
 ### macOS
 
-Giải nén `ClaudeHop-<version>-macos.zip` rồi chuyển `ClaudeHop.app` vào `/Applications`.
+Mở `ClaudeHop-<version>-macos.dmg` rồi kéo `ClaudeHop.app` vào thư mục **Applications**. App trong DMG được ký bằng Developer ID và đã được Apple notarize, nên mở như mọi app khác.
 
-ClaudeHop chưa được Apple notarize, nên lần đầu mở macOS sẽ chặn app. Trên macOS 15 (Sequoia) trở lên:
+Gói `.zip` chứa cùng app nhưng chỉ ký ad-hoc (đây là gói các bản đã cài dùng để tự cập nhật). Nếu cài từ zip, giải nén rồi chuyển `ClaudeHop.app` vào `/Applications`. Lần đầu mở, macOS sẽ chặn bản này. Trên macOS 15 (Sequoia) trở lên:
 
 1. Mở `ClaudeHop.app`. macOS báo không xác minh được app; bấm **Done** (Xong).
 2. Mở **System Settings ▸ Privacy & Security** (Cài đặt hệ thống ▸ Quyền riêng tư & Bảo mật), cuộn xuống phần **Security** (Bảo mật), bấm **Open Anyway** (Vẫn mở) cạnh dòng thông báo về ClaudeHop. Xác nhận bằng mật khẩu hoặc Touch ID.
@@ -90,7 +90,7 @@ cd ClaudeHop
 ./scripts/build-app.sh --install
 ```
 
-Lệnh này build app, cài vào `/Applications/ClaudeHop.app` rồi mở app. Bản bạn tự build không bị gắn cờ quarantine, nên macOS mở luôn, không cần các bước trên.
+Lệnh này build app, cài vào `/Applications/ClaudeHop.app` rồi mở app. Bản bạn tự build không bị gắn cờ quarantine, nên macOS mở luôn, không cần các bước cho gói zip ở trên.
 
 ### Linux
 
