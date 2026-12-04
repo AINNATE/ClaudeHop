@@ -22,9 +22,10 @@ with builds for macOS, Windows and Linux.
   preferences from the master. Sections and settings are merged three ways, and
   identity keys, caches, analytics and credentials are never copied.
 - Backups of everything a sync replaces, kept in ClaudeHop's data folder.
-- **Manage Accounts** window to choose the master and sync options, and to
-  rename, delete or reorder accounts. **Stop Session Sync** separates shared sessions
-  again.
+- **Manage Accounts** window on macOS and Windows to choose the master and
+  sync options, and to rename, delete or reorder accounts. On Linux the tray
+  menu offers the same choices under **Master Account** and **What Each
+  Account Syncs**. **Stop Session Sync** separates shared sessions again.
 - macOS menu bar app, with **Launch at Login** and **Show Account Name in Menu
   Bar** options.
 - Linux tray app (GTK 3 and AppIndicator) and installer, for community builds of
@@ -32,15 +33,17 @@ with builds for macOS, Windows and Linux.
 - Windows tray app with install and uninstall scripts. Claude Desktop is asked
   to close the way Windows does at sign-out, and ClaudeHop asks before
   force-quitting it.
-- `claudehop` command-line tool on every platform (`claudehop-cli` on macOS):
-  `list`, `status`, `switch`, `save`, `add`, `rename`, `delete`, `master`,
-  `sync-options`, `sync`, `update` and `version`, with `--json` output.
-- English and Vietnamese UI. The language follows the system by default and can
-  be fixed under **Settings ▸ Language**.
+- `claudehop` command-line tool: `list`, `status`, `switch`, `save`, `add`,
+  `rename`, `delete`, `master`, `sync-options`, `sync`, `update` and
+  `version`, with `--json` output. It is included in the Linux and Windows
+  packages; on macOS, build it from source (as `claudehop-cli`).
+- English and Vietnamese UI. The language follows the system by default; on
+  macOS and Windows it can be fixed under **Settings ▸ Language**.
 - Signed self-updates on macOS, Linux and Windows: release packages are built by
   GitHub Actions from a version tag and signed with Ed25519, and an update is
   installed only after its signature, version and (on macOS) bundle are
-  verified and you confirm it. Daily update checks can be turned off.
+  verified and you confirm it. The app and trays check for updates once a day;
+  on macOS and Windows this can be turned off.
 - Continuous integration that builds and tests on macOS, Linux and Windows and
   runs CLI and tray smoke tests against a fake Claude Desktop.
 - README, contributing guide, security policy, code of conduct, issue forms and
