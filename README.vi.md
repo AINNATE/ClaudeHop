@@ -15,6 +15,12 @@
 
 [English](README.md) · Tiếng Việt
 
+**Nhà tài trợ**
+
+<a href="https://snapgen.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/snapgen.png" width="240" alt="Snapgen.ai: free unlimited AI video generator"></a>
+<a href="https://vidogrid.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/vidogrid.png" width="240" alt="VidoGrid.ai: AI video, image and voice studio"></a>
+<a href="https://ainnate.com/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/ainnate.png" width="240" alt="AINNATE: from idea to product"></a>
+
 <img src="docs/demo-switch-vi.gif" width="720" alt="Demo ClaudeHop: bấm Cá nhân trên thanh menu, Claude Desktop chuyển từ tài khoản Công ty và các session vẫn còn nguyên">
 
 </div>

@@ -15,6 +15,12 @@
 
 English · [Tiếng Việt](README.vi.md)
 
+**Sponsored by**
+
+<a href="https://snapgen.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/snapgen.png" width="240" alt="Snapgen.ai: free unlimited AI video generator"></a>
+<a href="https://vidogrid.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/vidogrid.png" width="240" alt="VidoGrid.ai: AI video, image and voice studio"></a>
+<a href="https://ainnate.com/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/ainnate.png" width="240" alt="AINNATE: from idea to product"></a>
+
 <img src="docs/demo-switch-en.gif" width="720" alt="ClaudeHop demo: clicking Personal in the menu bar switches Claude Desktop from the Work account, and the same sessions are still there">
 
 </div>
