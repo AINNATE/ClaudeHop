@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/AINNATE/ClaudeHop/security/advisories/new
+    about: Report security problems privately, never in a public issue. See SECURITY.md.
+  - name: Problems with Claude Desktop itself
+    url: https://support.anthropic.com
+    about: ClaudeHop is not made by Anthropic. Report bugs in Claude Desktop, or in your Claude account, to Anthropic.

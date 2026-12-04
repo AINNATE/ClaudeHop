@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to ClaudeHop are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.1.0] - Unreleased
+
+First public release. ClaudeHop is now open source under the Apache License 2.0,
+with builds for macOS, Windows and Linux.
+
+### Added
+
+- One-click switching between saved Claude Desktop accounts: ClaudeHop quits
+  Claude, saves the current sign-in (including freshly refreshed tokens),
+  restores the target account's sign-in and relaunches Claude.
+- Master account and per-account sync options: each account can share
+  Claude Code and Cowork sessions, receive sidebar sections and receive Claude
+  preferences from the master. Sections and settings are merged three ways, and
+  identity keys, caches, analytics and credentials are never copied.
+- Backups of everything a sync replaces, kept in ClaudeHop's data folder.
+- **Manage Accounts** window to choose the master and sync options, and to
+  rename, delete or reorder accounts. **Stop Session Sync** separates shared sessions
+  again.
+- macOS menu bar app, with **Launch at Login** and **Show Account Name in Menu
+  Bar** options.
+- Linux tray app (GTK 3 and AppIndicator) and installer, for community builds of
+  Claude Desktop that store data in `~/.config/Claude`.
+- Windows tray app with install and uninstall scripts. Claude Desktop is asked
+  to close the way Windows does at sign-out, and ClaudeHop asks before
+  force-quitting it.
+- `claudehop` command-line tool on every platform (`claudehop-cli` on macOS):
+  `list`, `status`, `switch`, `save`, `add`, `rename`, `delete`, `master`,
+  `sync-options`, `sync`, `update` and `version`, with `--json` output.
+- English and Vietnamese UI. The language follows the system by default and can
+  be fixed under **Settings ▸ Language**.
+- Signed self-updates on macOS, Linux and Windows: release packages are built by
+  GitHub Actions from a version tag and signed with Ed25519, and an update is
+  installed only after its signature, version and (on macOS) bundle are
+  verified and you confirm it. Daily update checks can be turned off.
+- Continuous integration that builds and tests on macOS, Linux and Windows and
+  runs CLI and tray smoke tests against a fake Claude Desktop.
+- README, contributing guide, security policy, code of conduct, issue forms and
+  a pull request template.
+
+[Unreleased]: https://github.com/AINNATE/ClaudeHop/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/AINNATE/ClaudeHop/releases/tag/v1.1.0

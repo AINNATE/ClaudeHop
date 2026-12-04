@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest a new feature or an improvement to ClaudeHop.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion! Please search the [existing issues](https://github.com/AINNATE/ClaudeHop/issues) first; if someone already asked for it, add a 👍 there instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you are trying to do and what gets in the way today.
+      placeholder: When I switch accounts, I ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What should ClaudeHop do? Mention the menu item, command or option you have in mind, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Other ways to solve this, including workarounds you use now.
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Which platforms does this concern?
+      multiple: true
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - All platforms
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself (see [CONTRIBUTING.md](https://github.com/AINNATE/ClaudeHop/blob/main/CONTRIBUTING.md)).
