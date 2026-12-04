@@ -8,3 +8,5 @@ dist/
 *.pem
 # Thư mục tạm cục bộ (khoá ký, file thử): không commit.
 tmp/
+# Nguồn và file render video hướng dẫn (HyperFrames): không commit.
+video/
