@@ -69,6 +69,10 @@ public final class ProfileStore {
         self.rootDirectory = rootDirectory
         try? createPrivateDirectory(rootDirectory)
         try? createPrivateDirectory(snapshotsDirectory)
+        // createDirectory không đổi quyền của thư mục đã có (bản cũ, MultiClaude, hay tạo trước bởi
+        // UpdateState): ép lại 0700, vì trong đó là cookie và token đã lưu của mọi tài khoản.
+        restrictToOwner(rootDirectory)
+        restrictToOwner(snapshotsDirectory)
         load()
     }
 
@@ -186,6 +190,17 @@ public final class ProfileStore {
         return result.written
     }
 
+    // Lần backup Local Storage gần nhất (trong process này): một lần đổi tài khoản chép cài đặt rồi
+    // section liền nhau, chỉ cần một bản backup cho cả hai.
+    private var lastLocalStorageBackup: (account: String, at: Date)?
+    static let localStorageBackupReuseWindow: TimeInterval = 60
+
+    private func backUpLocalStorageUnlessJustDone(_ directory: URL, account: String) throws {
+        if let last = lastLocalStorageBackup, last.account == account,
+           Date().timeIntervalSince(last.at) < Self.localStorageBackupReuseWindow { return }
+        try backUpLocalStorage(directory, account: account)
+    }
+
     private func backUpLocalStorage(_ directory: URL, account: String) throws {
         let root = rootDirectory.appendingPathComponent("settings-backups", isDirectory: true)
         try createPrivateDirectory(root)
@@ -200,6 +215,7 @@ public final class ProfileStore {
             destination = root.appendingPathComponent("\(account)-\(stamp)-\(suffix)", isDirectory: true)
         }
         try fileManager.copyItem(at: directory, to: destination)
+        lastLocalStorageBackup = (account, Date())
         let mine = ((try? fileManager.contentsOfDirectory(atPath: root.path)) ?? []).filter { $0.hasPrefix(account + "-") }.sorted()
         for name in mine.dropLast(5) {
             try? fileManager.removeItem(at: root.appendingPathComponent(name))
@@ -207,7 +223,8 @@ public final class ProfileStore {
     }
 
     // Chép section sidebar của master vào Local Storage đang dùng của Claude (tài khoản phụ),
-    // và nhớ bản đã chép làm "base" để lần rời tài khoản này biết người dùng đã sửa gì.
+    // và nhớ bản đã chép làm "base" để lần rời tài khoản này biết người dùng đã sửa gì. Local Storage
+    // trước khi ghi được giữ trong settings-backups/ (dùng chung với pullSettingsFromMaster).
     public func pullSidebarFromMaster(intoLiveAccount account: String?) throws {
         guard let master = masterProfile, let masterAccount = master.accountUUID,
               let account, account != masterAccount, syncOptions(forAccount: account).sidebar
@@ -216,8 +233,12 @@ public final class ProfileStore {
         let target = SidebarSync.leveldbDirectory(in: ClaudeDesktop.dataDirectory)
         guard let sourceScope = sidebarScopes(for: masterAccount, in: source).first,
               let projected = try SidebarSync.projection(in: source, scope: sourceScope),
-              (SidebarSync.groupCount(in: projected) ?? 0) > 0
+              (SidebarSync.groupCount(in: projected) ?? 0) > 0,
+              fileManager.fileExists(atPath: target.path)
         else { return }
+        // Section của tài khoản đích bị thay bằng của master (rồi được Claude đẩy lên server), nên giữ
+        // bản Local Storage trước đó như khi chép cài đặt, kể cả khi tài khoản tắt đồng bộ cài đặt.
+        try backUpLocalStorageUnlessJustDone(target, account: account)
         try SidebarSync.apply(projected, to: target, scopes: sidebarScopes(for: account, in: target))
         try writeJSON(projected, to: sidebarBaseURL(for: account))
     }
@@ -465,5 +486,15 @@ public final class ProfileStore {
 
     private func createPrivateDirectory(_ url: URL) throws {
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    }
+
+    // Windows: quyền theo ACL kế thừa từ hồ sơ người dùng (%APPDATA%), không có bit POSIX để ép.
+    private func restrictToOwner(_ url: URL) {
+        #if !os(Windows)
+        guard let mode = (try? fileManager.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int,
+              mode & 0o077 != 0
+        else { return }
+        try? fileManager.setAttributes([.posixPermissions: mode & 0o700], ofItemAtPath: url.path)
+        #endif
     }
 }

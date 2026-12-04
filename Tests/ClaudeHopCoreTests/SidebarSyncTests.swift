@@ -296,6 +296,36 @@ final class SidebarRoundTripTests: XCTestCase {
         XCTAssertEqual(try groups(in: masterStorage(store, a), scope: "acc-a/org-a"), ["One"])
     }
 
+    // Nhận section của master thay section riêng của tài khoản phụ: Local Storage trước đó phải được
+    // backup, kể cả khi tài khoản tắt đồng bộ cài đặt (trước đây chỉ bước chép cài đặt mới backup).
+    func testPullingSidebarBacksUpLocalStorageEvenWithSettingsSyncOff() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        try signIn("acc-a", org: "org-a", groups: [["id": "g1", "name": "One"]])
+        try store.saveCurrentLogin(into: nil, name: "A")
+
+        try store.removeCurrentLogin()
+        try signIn("acc-b", org: "org-b", groups: [["id": "own", "name": "Own"]])
+        let b = try store.saveCurrentLogin(into: nil, name: "B")
+        try store.setSyncOptions(SyncOptions(sessions: true, sidebar: true, settings: false), for: b)
+
+        XCTAssertEqual(try store.pullSettingsFromMaster(intoLiveAccount: "acc-b"), 0)
+        try store.pullSidebarFromMaster(intoLiveAccount: "acc-b")
+        XCTAssertEqual(try groups(in: liveStorage, scope: "acc-b/org-b"), ["One"])
+
+        let root = storeDir.appendingPathComponent("settings-backups")
+        let backups = try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("acc-b-") }
+        XCTAssertEqual(backups.count, 1)
+        let backup = root.appendingPathComponent(try XCTUnwrap(backups.first))
+        XCTAssertEqual(try groups(in: backup, scope: "acc-b/org-b"), ["Own"])
+
+        // Chép cài đặt rồi section liền nhau (thêm tài khoản mới) chỉ tạo một bản backup.
+        try store.removeCurrentLogin()
+        try signIn("acc-c", org: "org-c", groups: [["id": "mine", "name": "Mine"]])
+        try store.adoptCurrentLogin(into: nil, name: "C")
+        XCTAssertEqual(try groups(in: liveStorage, scope: "acc-c/org-c"), ["One"])
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("acc-c-") }.count, 1)
+    }
+
     // Bật lại: chỉnh sửa làm lúc tắt không được gộp về master trước khi tài khoản phụ nhận lại
     // sidebar từ master (base cũ đã bị xoá khi tắt).
     func testReEnablingDoesNotPushEditsMadeWhileOff() throws {

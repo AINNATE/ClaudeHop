@@ -186,7 +186,10 @@ public struct UpdateState: Codable, Equatable {
     }
 
     public func save(to url: URL = UpdateState.url()) {
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Cùng thư mục với đăng nhập đã lưu (ProfileStore): nếu file này được ghi trước thì thư mục
+        // vẫn phải chỉ chủ đọc được.
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
         if let data = try? JSONEncoder().encode(self) { try? data.write(to: url, options: .atomic) }
     }
 

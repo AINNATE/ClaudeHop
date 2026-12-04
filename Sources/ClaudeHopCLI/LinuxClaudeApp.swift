@@ -7,10 +7,11 @@ import Glibc
 // đồng (vd claude-desktop-debian: /usr/bin/claude-desktop → electron + app.asar trong
 // /usr/lib/claude-desktop, hoặc AppImage) đều là Electron dùng ${XDG_CONFIG_HOME:-~/.config}/Claude.
 //
-// Tìm process qua /proc của chính user: argv hoặc exe có "claude-desktop" / "Claude.AppImage" /
-// ".mount_Claude" (KHÔNG khớp `claude` của Claude Code). Chỉ tính instance dùng đúng
-// ClaudeDesktop.dataDirectory: instance mở bằng --user-data-dir khác bị bỏ qua, nên khi chạy thử trên
-// thư mục giả (CLAUDEHOP_CLAUDE_DATA_DIR) Claude thật không bao giờ bị tắt.
+// Tìm process qua /proc của chính user: exe hoặc argv[0] có "claude-desktop" / "Claude.AppImage" /
+// ".mount_Claude" (KHÔNG khớp `claude` của Claude Code); argv[1] chỉ tính khi argv[0] là Electron hoặc
+// shell chạy script launcher (xem LinuxClaudeLayout), để không tắt nhầm trình soạn thảo đang mở file.
+// Chỉ tính instance dùng đúng ClaudeDesktop.dataDirectory: instance mở bằng --user-data-dir khác bị bỏ
+// qua, nên khi chạy thử trên thư mục giả (CLAUDEHOP_CLAUDE_DATA_DIR) Claude thật không bao giờ bị tắt.
 @MainActor
 public final class LinuxClaudeApp: ClaudeAppController {
     public init() {}
@@ -18,7 +19,6 @@ public final class LinuxClaudeApp: ClaudeAppController {
     // Lệnh mở Claude, ghi đè được bằng CLAUDEHOP_CLAUDE_COMMAND (vd "~/Apps/Claude.AppImage").
     static let commandEnvironmentKey = "CLAUDEHOP_CLAUDE_COMMAND"
     static let launcherNames = ["claude-desktop", "Claude", "claude-desktop.AppImage", "Claude.AppImage"]
-    static let processMarkers = ["claude-desktop", "claude.appimage", ".mount_claude"]
 
     struct ClaudeProcess {
         let pid: pid_t
@@ -136,24 +136,14 @@ public final class LinuxClaudeApp: ClaudeAppController {
     }
 
     static func isClaudeDesktop(arguments: [String], executable: String) -> Bool {
-        if let pattern = ProcessInfo.processInfo.environment["CLAUDEHOP_CLAUDE_PROCESS"], !pattern.isEmpty {
-            return ([executable] + arguments.prefix(2)).contains { $0.contains(pattern) }
-        }
-        // argv[0], argv[1] (electron <app.asar>), exe: đủ để nhận ra mà không khớp nhầm tham số khác
-        // (vd một lệnh grep có chữ claude-desktop ở cuối).
-        let candidates = ([executable] + arguments.prefix(2)).map { $0.lowercased() }
-        return candidates.contains { candidate in processMarkers.contains { candidate.contains($0) } }
+        LinuxClaudeLayout.isClaudeDesktop(arguments: arguments, executable: executable,
+                                          pattern: ProcessInfo.processInfo.environment["CLAUDEHOP_CLAUDE_PROCESS"])
     }
 
     static func usesDataDirectory(arguments: [String]) -> Bool {
-        let expected = ClaudeDesktop.dataDirectory.standardizedFileURL.path
-        for argument in arguments where argument.hasPrefix("--user-data-dir") {
-            var value = argument.dropFirst("--user-data-dir".count)
-            if value.hasPrefix("=") { value = value.dropFirst() }
-            let path = (String(value) as NSString).expandingTildeInPath
-            return URL(fileURLWithPath: path).standardizedFileURL.path == expected
-        }
-        return expected == ClaudeDesktop.defaultDataDirectory.standardizedFileURL.path
+        LinuxClaudeLayout.usesDataDirectory(arguments: arguments,
+                                            dataDirectory: ClaudeDesktop.dataDirectory.path,
+                                            defaultDataDirectory: ClaudeDesktop.defaultDataDirectory.path)
     }
 
     // MARK: - Lệnh mở Claude

@@ -93,6 +93,40 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(ClaudeDesktop.readConfig()?["darkMode"] as? String, "dark")
     }
 
+    // Thư mục dữ liệu có sẵn với quyền rộng (bản cũ, hay update-state.json ghi trước) được thu lại 0700.
+    func testExistingDataFolderIsMadePrivate() throws {
+        #if os(Windows)
+        throw XCTSkip("POSIX permissions only")
+        #else
+        let snapshots = storeDir.appendingPathComponent("profiles", isDirectory: true)
+        try fm.createDirectory(at: snapshots, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: storeDir.path)
+        _ = ProfileStore(rootDirectory: storeDir)
+        for url in [storeDir!, snapshots] {
+            let mode = try XCTUnwrap(fm.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+            XCTAssertEqual(mode & 0o777, 0o700, url.path)
+        }
+
+        let fresh = storeDir.appendingPathComponent("update-only", isDirectory: true)
+        UpdateState().save(to: UpdateState.url(in: fresh))
+        let mode = try XCTUnwrap(fm.attributesOfItem(atPath: fresh.path)[.posixPermissions] as? Int)
+        XCTAssertEqual(mode & 0o077, 0)
+        #endif
+    }
+
+    // lastKnownAccountUuid lạ (đi ra ngoài thư mục khi ghép vào đường dẫn) bị coi như chưa đăng nhập.
+    func testAccountIDFromConfigMustBeAPlainIdentifier() throws {
+        XCTAssertTrue(ClaudeDesktop.isValidAccountID("0b4c3a1e-7f2d-4c55-9b1a-2f6e8d9c0a11"))
+        XCTAssertTrue(ClaudeDesktop.isValidAccountID("acc-a"))
+        for bad in ["", "../escape", "a/b", #"a\b"#, ".", "..", "a b", "é", String(repeating: "a", count: 129)] {
+            XCTAssertFalse(ClaudeDesktop.isValidAccountID(bad), bad)
+        }
+        try ClaudeDesktop.writeConfig(["lastKnownAccountUuid": "../../outside"])
+        XCTAssertNil(ClaudeDesktop.currentAccountUUID())
+        try signIn(as: "acc-a", sharedSetting: "dark")
+        XCTAssertEqual(ClaudeDesktop.currentAccountUUID(), "acc-a")
+    }
+
     func testFirstSavedAccountBecomesMaster() throws {
         let store = ProfileStore(rootDirectory: storeDir)
         try signIn(as: "acc-a", sharedSetting: "dark")
