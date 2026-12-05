@@ -72,6 +72,9 @@ public final class AccountSwitcher {
 
     // Lưu tài khoản đang đăng nhập (mới đăng nhập, chưa có tên) thành profile.
     public func saveCurrentLogin(name: String) async throws {
+        // Kiểm tra tên trước khi thoát Claude, để tên trùng không làm Claude tắt / mở lại vô ích.
+        store.reloadIfChanged()
+        try store.validateName(name, for: store.profile(forAccountUUID: ClaudeDesktop.currentAccountUUID()))
         try await perform(relaunch: true) {
             let existing = self.store.profile(forAccountUUID: ClaudeDesktop.currentAccountUUID())
             try self.store.adoptCurrentLogin(into: existing, name: name)
@@ -134,6 +137,8 @@ public final class AccountSwitcher {
     private func perform(relaunch: Bool, _ work: @escaping () throws -> Void) async throws {
         guard !isBusy else { return }
         isBusy = true
+        // CLI có thể đã đổi danh sách tài khoản trong lúc app / tray đang chạy.
+        store.reloadIfChanged()
         onStateChange?()
         defer {
             isBusy = false

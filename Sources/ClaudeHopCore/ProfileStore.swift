@@ -30,11 +30,14 @@ public struct SyncOptions: Codable, Equatable {
 
 public enum ProfileStoreError: LocalizedError {
     case snapshotMissing(String)
+    case nameInUse(String)
 
     public var errorDescription: String? {
         switch self {
         case .snapshotMissing(let name):
             return String(format: L("Saved login data for \"%@\" is missing."), name)
+        case .nameInUse(let name):
+            return String(format: L("Another account is already named \"%@\". Choose a different name."), name)
         }
     }
 }
@@ -58,6 +61,16 @@ public final class ProfileStore {
     // phụ chọn riêng đồng bộ gì qua Profile.sync.
     public private(set) var masterProfileID: UUID?
     private var settingsURL: URL { rootDirectory.appendingPathComponent("settings.json") }
+
+    // Dấu (giờ sửa, kích thước) của profiles.json và settings.json lúc đọc / ghi gần nhất. Tray và app
+    // giữ một ProfileStore suốt lúc chạy, còn CLI (hay một bản ClaudeHop khác) có thể sửa hai file này
+    // bất cứ lúc nào: thấy dấu đổi thì đọc lại, để không ghi đè thay đổi đó bằng danh sách cũ.
+    private struct FileStamp: Equatable {
+        let modified: Date?
+        let size: UInt64?
+    }
+    private var indexStamp: FileStamp?
+    private var settingsStamp: FileStamp?
     public var backupsDirectory: URL { rootDirectory.appendingPathComponent("session-backups", isDirectory: true) }
 
     public var masterProfile: Profile? {
@@ -92,7 +105,28 @@ public final class ProfileStore {
 
     // MARK: - Index
 
+    // Đọc lại profiles.json và settings.json nếu một process khác đã sửa chúng từ lần đọc / ghi gần
+    // nhất. Các hàm ghi của store tự gọi trước khi sửa; giao diện gọi trước khi hiện danh sách.
+    public func reloadIfChanged() {
+        guard stamp(of: indexURL) != indexStamp || stamp(of: settingsURL) != settingsStamp else { return }
+        profiles = []
+        masterProfileID = nil
+        load()
+    }
+
+    private func stamp(of url: URL) -> FileStamp? {
+        guard let attributes = try? fileManager.attributesOfItem(atPath: url.path) else { return nil }
+        return FileStamp(
+            modified: attributes[.modificationDate] as? Date,
+            size: (attributes[.size] as? NSNumber)?.uint64Value
+        )
+    }
+
     private func load() {
+        defer {
+            indexStamp = stamp(of: indexURL)
+            settingsStamp = stamp(of: settingsURL)
+        }
         guard let data = try? Data(contentsOf: indexURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -130,6 +164,7 @@ public final class ProfileStore {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(Settings(masterProfileID: masterProfileID)).write(to: settingsURL, options: .atomic)
         try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settingsURL.path)
+        settingsStamp = stamp(of: settingsURL)
     }
 
     // MARK: - Session sync (chỉ gọi khi Claude Desktop đã thoát hẳn)
@@ -137,6 +172,7 @@ public final class ProfileStore {
     // Đặt master mới. Nếu đổi từ master khác, bỏ đồng bộ cũ trước (chép dữ liệu dùng chung
     // thành bản thật) rồi mới liên kết lại theo master mới.
     public func setMaster(_ profile: Profile?) throws {
+        reloadIfChanged()
         if masterProfileID != nil, masterProfileID != profile?.id {
             try SessionSync.unlink(accounts: profiles.compactMap(\.accountUUID))
         }
@@ -149,6 +185,7 @@ public final class ProfileStore {
     // thì xoá "base" của tài khoản đó: nếu sau này bật lại, chỉnh sửa section làm trong lúc tắt
     // không bị gộp ngược về master; tài khoản chỉ gộp về master sau khi nhận lại sidebar từ master.
     public func setSyncOptions(_ options: SyncOptions, for profile: Profile) throws {
+        reloadIfChanged()
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let old = profiles[index].syncOptions
         guard old != options else { return }
@@ -337,15 +374,30 @@ public final class ProfileStore {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(profiles).write(to: indexURL, options: .atomic)
         try? fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: indexURL.path)
+        indexStamp = stamp(of: indexURL)
+    }
+
+    // Tên do người dùng đặt không được trùng (không phân biệt hoa thường) với tài khoản khác, vì
+    // "claudehop switch <tên>" và các lệnh khác tìm tài khoản theo tên: trùng thì luôn ra tài khoản
+    // đầu tiên. `profile` là tài khoản sắp mang tên này (nil = tài khoản mới), được giữ nguyên tên cũ.
+    public func validateName(_ name: String, for profile: Profile?) throws {
+        reloadIfChanged()
+        let lowered = name.lowercased()
+        if profiles.contains(where: { $0.id != profile?.id && $0.name.lowercased() == lowered }) {
+            throw ProfileStoreError.nameInUse(name)
+        }
     }
 
     public func rename(_ profile: Profile, to name: String) throws {
+        reloadIfChanged()
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
+        try validateName(name, for: profile)
         profiles[index].name = name
         try persist()
     }
 
     public func delete(_ profile: Profile) throws {
+        reloadIfChanged()
         if profile.id == masterProfileID {
             masterProfileID = nil
             try persistSettings()
@@ -361,6 +413,7 @@ public final class ProfileStore {
     // Đưa profile tới vị trí `index` (tính trên danh sách trước khi rút profile ra, như kéo thả
     // trong NSTableView). Chỉ đổi thứ tự hiển thị.
     public func move(_ profile: Profile, to index: Int) throws {
+        reloadIfChanged()
         guard let from = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let item = profiles.remove(at: from)
         let target = min(max(from < index ? index - 1 : index, 0), profiles.count)
@@ -369,6 +422,7 @@ public final class ProfileStore {
     }
 
     public func move(_ profile: Profile, by offset: Int) throws {
+        reloadIfChanged()
         guard let index = profiles.firstIndex(where: { $0.id == profile.id }) else { return }
         let target = index + offset
         guard profiles.indices.contains(target) else { return }
@@ -381,8 +435,11 @@ public final class ProfileStore {
     // Chụp trạng thái đăng nhập hiện tại của Claude vào profile (tạo mới nếu profile == nil).
     @discardableResult
     public func saveCurrentLogin(into existing: Profile?, name: String?) throws -> Profile {
+        reloadIfChanged()
         let accountUUID = ClaudeDesktop.currentAccountUUID()
-        var profile = existing ?? Profile(
+        // Lấy bản mới nhất của profile (tên, tuỳ chọn đồng bộ có thể vừa được CLI đổi).
+        let current = existing.flatMap { existing in profiles.first { $0.id == existing.id } } ?? existing
+        var profile = current ?? Profile(
             id: UUID(),
             name: name ?? L("Account"),
             accountUUID: accountUUID,
@@ -401,7 +458,7 @@ public final class ProfileStore {
         for item in ClaudeDesktop.authItems {
             let source = ClaudeDesktop.dataDirectory.appendingPathComponent(item)
             guard fileManager.fileExists(atPath: source.path) else { continue }
-            try fileManager.copyItem(at: source, to: tempDir.appendingPathComponent(item))
+            try copyCreatingParent(source, to: tempDir.appendingPathComponent(item))
         }
 
         let config = ClaudeDesktop.readConfig() ?? [:]
@@ -460,7 +517,7 @@ public final class ProfileStore {
         for item in ClaudeDesktop.authItems {
             let source = snapshot.appendingPathComponent(item)
             guard fileManager.fileExists(atPath: source.path) else { continue }
-            try fileManager.copyItem(at: source, to: ClaudeDesktop.dataDirectory.appendingPathComponent(item))
+            try copyCreatingParent(source, to: ClaudeDesktop.dataDirectory.appendingPathComponent(item))
         }
 
         var config = ClaudeDesktop.readConfig() ?? [:]
@@ -482,6 +539,15 @@ public final class ProfileStore {
             for key in ClaudeDesktop.authConfigKeys { config.removeValue(forKey: key) }
             try ClaudeDesktop.writeConfig(config)
         }
+    }
+
+    // Item nằm trong thư mục con (Network/Cookies): tạo thư mục cha trước khi chép.
+    private func copyCreatingParent(_ source: URL, to destination: URL) throws {
+        let parent = destination.deletingLastPathComponent()
+        if !fileManager.fileExists(atPath: parent.path) {
+            try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
+        }
+        try fileManager.copyItem(at: source, to: destination)
     }
 
     private func createPrivateDirectory(_ url: URL) throws {
