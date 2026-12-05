@@ -23,7 +23,7 @@ public final class LinuxClaudeApp: ClaudeAppController {
     struct ClaudeProcess {
         let pid: pid_t
         let arguments: [String]
-        var isMain: Bool { !arguments.contains { $0.hasPrefix("--type=") } }
+        var isMain: Bool { LinuxClaudeLayout.isMainProcess(arguments: arguments) }
     }
 
     public var isInstalled: Bool { launchCommand() != nil }
@@ -124,9 +124,10 @@ public final class LinuxClaudeApp: ClaudeAppController {
             guard stat("/proc/\(entry)", &info) == 0, info.st_uid == me,
                   let raw = FileManager.default.contents(atPath: "/proc/\(entry)/cmdline"), !raw.isEmpty
             else { return nil }
-            let arguments = raw.split(separator: 0, omittingEmptySubsequences: false)
-                .map { String(decoding: $0, as: UTF8.self) }
-                .filter { !$0.isEmpty }
+            let arguments = LinuxClaudeLayout.splitRewrittenCommandLine(
+                raw.split(separator: 0, omittingEmptySubsequences: false)
+                    .map { String(decoding: $0, as: UTF8.self) }
+                    .filter { !$0.isEmpty })
             let exe = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(entry)/exe")) ?? ""
             guard Self.isClaudeDesktop(arguments: arguments, executable: exe),
                   Self.usesDataDirectory(arguments: arguments)
