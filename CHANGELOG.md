@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-05
+
+### Added
+
+- Windows installer, `ClaudeHop-<version>-windows-x64-setup.exe`, next to the
+  zip in each release. It installs ClaudeHop for the current user only, can
+  start it at sign-in, and runs the same `install.ps1` as the zip.
+
 ### Fixed
 
 - Windows: switching accounts and **Add Account…** now change the claude.ai
@@ -79,5 +87,6 @@ with builds for macOS, Windows and Linux.
 - README, contributing guide, security policy, code of conduct, issue forms and
   a pull request template.
 
-[Unreleased]: https://github.com/AINNATE/ClaudeHop/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/AINNATE/ClaudeHop/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/AINNATE/ClaudeHop/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/AINNATE/ClaudeHop/releases/tag/v1.1.0

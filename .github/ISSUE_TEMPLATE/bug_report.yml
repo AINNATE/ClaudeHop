@@ -33,7 +33,7 @@ body:
     attributes:
       label: ClaudeHop version
       description: Shown under **About** in the ClaudeHop menu, or run `claudehop version` (`claudehop-cli version` on macOS). For a source build, give the commit.
-      placeholder: "1.1.0"
+      placeholder: "1.1.1"
     validations:
       required: true
   - type: input

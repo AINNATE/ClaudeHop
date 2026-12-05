@@ -65,7 +65,7 @@ Get the package for your platform from the [latest release](https://github.com/A
 | Platform | Download |
 |---|---|
 | macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.dmg` (signed and notarized), or `ClaudeHop-<version>-macos.zip` |
-| Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
+| Windows (x64) | `ClaudeHop-<version>-windows-x64-setup.exe` (installer), or `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
 Then follow the steps for your platform below. Installed packages keep themselves up to date (see [Updates](#updates)).
@@ -121,7 +121,9 @@ To uninstall, run `install.sh --uninstall` from the extracted package, or `./scr
 
 ### Windows
 
-Download `ClaudeHop-<version>-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases). ClaudeHop is not code-signed, so unblock the zip before you extract it, or Microsoft Defender SmartScreen stops the app with "Windows protected your PC": right-click the zip, choose **Properties**, tick **Unblock** and click **OK**. In PowerShell you can run `Unblock-File .\ClaudeHop-<version>-windows-x64.zip` instead.
+The easiest way is the installer: download `ClaudeHop-<version>-windows-x64-setup.exe` from [Releases](https://github.com/AINNATE/ClaudeHop/releases), run it and follow the steps. It installs ClaudeHop for your Windows user only (no administrator rights needed), can start it when you sign in, and starts it in the system tray. ClaudeHop is not code-signed, so Microsoft Defender SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**.
+
+To install from the zip instead, download `ClaudeHop-<version>-windows-x64.zip` from [Releases](https://github.com/AINNATE/ClaudeHop/releases). ClaudeHop is not code-signed, so unblock the zip before you extract it, or Microsoft Defender SmartScreen stops the app with "Windows protected your PC": right-click the zip, choose **Properties**, tick **Unblock** and click **OK**. In PowerShell you can run `Unblock-File .\ClaudeHop-<version>-windows-x64.zip` instead.
 
 Extract the zip and run this in PowerShell from the extracted folder:
 
