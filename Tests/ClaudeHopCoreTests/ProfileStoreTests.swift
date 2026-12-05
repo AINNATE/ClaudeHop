@@ -84,6 +84,37 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: ClaudeDesktop.configJournalURL.path))
     }
 
+    // Windows: Chromium để cookie trong Network/. Trước đây cookie này không được lưu hay xoá, nên "Thêm
+    // tài khoản" không đăng xuất được và đổi tài khoản vẫn để lại cookie của tài khoản đang mở.
+    func testWindowsNetworkCookiesAreSavedRemovedAndRestored() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        let network = claudeDir.appendingPathComponent("Network", isDirectory: true)
+        // Dữ liệu khác trong Network/ dùng chung, không phải đăng nhập.
+        func signInNetwork(_ account: String) throws {
+            try signIn(as: account, sharedSetting: "dark")
+            try fm.removeItem(at: claudeDir.appendingPathComponent("Cookies"))
+            try fm.createDirectory(at: network, withIntermediateDirectories: true)
+            try Data("net-cookies-\(account)".utf8).write(to: network.appendingPathComponent("Cookies"))
+            try Data("net-journal-\(account)".utf8).write(to: network.appendingPathComponent("Cookies-journal"))
+        }
+        try fm.createDirectory(at: network, withIntermediateDirectories: true)
+        try Data("shared".utf8).write(to: network.appendingPathComponent("TransportSecurity"))
+        try signInNetwork("acc-a")
+        let profileA = try store.saveCurrentLogin(into: nil, name: "A")
+        try signInNetwork("acc-b")
+        _ = try store.saveCurrentLogin(into: nil, name: "B")
+
+        try store.removeCurrentLogin()
+        XCTAssertFalse(fm.fileExists(atPath: network.appendingPathComponent("Cookies").path))
+        XCTAssertFalse(fm.fileExists(atPath: network.appendingPathComponent("Cookies-journal").path))
+        XCTAssertEqual(try read("Network/TransportSecurity"), "shared")
+
+        try store.restoreLogin(of: profileA)
+        XCTAssertEqual(try read("Network/Cookies"), "net-cookies-acc-a")
+        XCTAssertEqual(try read("Network/Cookies-journal"), "net-journal-acc-a")
+        XCTAssertEqual(try read("Network/TransportSecurity"), "shared")
+    }
+
     func testRemoveCurrentLoginSignsOut() throws {
         let store = ProfileStore(rootDirectory: storeDir)
         try signIn(as: "acc-a", sharedSetting: "dark")
@@ -151,6 +182,52 @@ final class ProfileStoreTests: XCTestCase {
         try reloaded.delete(profile)
         XCTAssertTrue(reloaded.profiles.isEmpty)
         XCTAssertFalse(fm.fileExists(atPath: reloaded.snapshotDirectory(for: profile).path))
+    }
+
+    // Tray (một ProfileStore sống lâu) và CLI (ProfileStore mới mỗi lần chạy) cùng ghi profiles.json:
+    // tray phải đọc lại thay đổi của CLI trước khi ghi, không được ghi đè bằng danh sách cũ.
+    func testLongLivedStorePicksUpChangesFromAnotherStore() throws {
+        let tray = ProfileStore(rootDirectory: storeDir)
+        try signIn(as: "acc-a", sharedSetting: "dark")
+        let profileA = try tray.saveCurrentLogin(into: nil, name: "A")
+
+        let cli = ProfileStore(rootDirectory: storeDir)
+        try cli.rename(profileA, to: "Personal")
+        try signIn(as: "acc-b", sharedSetting: "dark")
+        let profileB = try cli.saveCurrentLogin(into: nil, name: "B")
+        try cli.setSyncOptions(SyncOptions(settings: false), for: profileB)
+
+        tray.reloadIfChanged()
+        XCTAssertEqual(tray.profiles.map(\.name), ["Personal", "B"])
+
+        try ProfileStore(rootDirectory: storeDir).rename(profileB, to: "Work")
+        // Không gọi reloadIfChanged: thao tác ghi của tray tự đọc lại trước.
+        try tray.move(profileA, by: 1)
+
+        let fresh = ProfileStore(rootDirectory: storeDir)
+        XCTAssertEqual(fresh.profiles.map(\.name), ["Work", "Personal"])
+        XCTAssertEqual(fresh.profiles.first?.syncOptions.settings, false)
+        XCTAssertEqual(fresh.masterProfileID, profileA.id)
+        XCTAssertEqual(tray.profiles, fresh.profiles)
+    }
+
+    func testRenameRejectsTheNameOfAnotherAccount() throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        try signIn(as: "acc-a", sharedSetting: "dark")
+        let profileA = try store.saveCurrentLogin(into: nil, name: "Personal")
+        try signIn(as: "acc-b", sharedSetting: "dark")
+        let profileB = try store.saveCurrentLogin(into: nil, name: "Work")
+
+        XCTAssertThrowsError(try store.rename(profileB, to: "personal")) { error in
+            guard case ProfileStoreError.nameInUse("personal") = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertThrowsError(try store.validateName("WORK", for: nil))
+        XCTAssertEqual(ProfileStore(rootDirectory: storeDir).profiles.map(\.name), ["Personal", "Work"])
+
+        // Đổi hoa / thường chính tên của mình thì được.
+        try store.rename(profileA, to: "PERSONAL")
+        try store.validateName("Work", for: profileB)
+        XCTAssertEqual(store.profiles.map(\.name), ["PERSONAL", "Work"])
     }
 
     func testMoveToReordersLikeTableDrag() throws {

@@ -5,6 +5,7 @@
 "Account name" = "Tên tài khoản";
 "Add Account…" = "Thêm tài khoản…";
 "Add another Claude account" = "Thêm tài khoản Claude khác";
+"Another account is already named \"%@\". Choose a different name." = "Đã có tài khoản khác tên \"%@\". Hãy chọn tên khác.";
 "Cancel" = "Huỷ";
 "Claude Desktop did not quit in time." = "Claude Desktop không thoát kịp.";
 "Claude Desktop is not installed (com.anthropic.claudefordesktop)." = "Chưa cài Claude Desktop (com.anthropic.claudefordesktop).";

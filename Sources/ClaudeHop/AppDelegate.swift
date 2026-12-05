@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        store.reloadIfChanged()
         let currentUUID = ClaudeDesktop.currentAccountUUID()
         let current = store.profile(forAccountUUID: currentUUID)
         let busy = switcher.isBusy

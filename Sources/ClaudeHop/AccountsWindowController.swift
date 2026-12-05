@@ -73,7 +73,9 @@ final class AccountsWindowController: NSWindowController, NSTableViewDataSource,
 
     // Gọi sau mỗi thay đổi (kể cả từ menu) để bảng khớp với ProfileStore.
     func reload() {
+        // Nhớ dòng đang chọn theo danh sách cũ trước khi đọc lại danh sách (CLI có thể đã đổi nó).
         let selected = selectedProfile?.id
+        store.reloadIfChanged()
         table.reloadData()
         if let selected, let row = store.profiles.firstIndex(where: { $0.id == selected }) {
             table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)

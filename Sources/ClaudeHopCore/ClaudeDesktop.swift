@@ -50,9 +50,14 @@ public enum ClaudeDesktop {
     // File/thư mục giữ trạng thái đăng nhập claude.ai (cookie sessionKey, storage của web view).
     // Chỉ những thứ này được hoán đổi khi đổi tài khoản; mọi thứ khác (session Code,
     // cowork, MCP config, worktree...) dùng chung nên vẫn giữ nguyên.
+    // Chromium trên Windows chuyển cookie vào Network/ (có file NetworkDataMigrated): thiếu hai item
+    // này thì cookie sessionKey không được lưu / xoá / hoán đổi, Claude cứ đăng nhập lại tài khoản cũ
+    // (đã thấy trên Claude Desktop 18.35363.2 cho Windows). macOS và Linux vẫn để Cookies ở gốc.
     public static let authItems = [
         "Cookies",
         "Cookies-journal",
+        "Network/Cookies",
+        "Network/Cookies-journal",
         "Local Storage",
         "Session Storage",
         "IndexedDB",
