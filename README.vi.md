@@ -65,7 +65,7 @@ Tải gói cho nền tảng của bạn từ [bản phát hành mới nhất](ht
 | Nền tảng | Gói |
 |---|---|
 | macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.dmg` (đã ký và notarize), hoặc `ClaudeHop-<version>-macos.zip` |
-| Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
+| Windows (x64) | `ClaudeHop-<version>-windows-x64-setup.exe` (bộ cài), hoặc `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
 Sau đó làm theo các bước cho nền tảng của bạn bên dưới. Bản đã cài tự cập nhật (xem [Cập nhật](#cập-nhật)).
@@ -121,7 +121,9 @@ Gỡ cài đặt: chạy `install.sh --uninstall` trong thư mục gói đã gi�
 
 ### Windows
 
-Tải `ClaudeHop-<version>-windows-x64.zip` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases). ClaudeHop chưa được ký mã (code signing), nên hãy bỏ chặn file zip trước khi giải nén, nếu không Microsoft Defender SmartScreen sẽ chặn app với thông báo "Windows protected your PC": bấm chuột phải vào file zip, chọn **Properties**, đánh dấu **Unblock** rồi bấm **OK**. Trong PowerShell có thể chạy `Unblock-File .\ClaudeHop-<version>-windows-x64.zip` thay cho các bước đó.
+Cách dễ nhất là dùng bộ cài: tải `ClaudeHop-<version>-windows-x64-setup.exe` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases), chạy và làm theo các bước. Bộ cài chỉ cài ClaudeHop cho tài khoản Windows của bạn (không cần quyền quản trị), có thể tự mở ClaudeHop khi đăng nhập, và mở sẵn nó ở khay hệ thống. ClaudeHop chưa được ký mã, nên Microsoft Defender SmartScreen có thể hiện "Windows protected your PC": bấm **More info**, rồi **Run anyway**.
+
+Nếu muốn cài từ file zip, tải `ClaudeHop-<version>-windows-x64.zip` từ [Releases](https://github.com/AINNATE/ClaudeHop/releases). ClaudeHop chưa được ký mã (code signing), nên hãy bỏ chặn file zip trước khi giải nén, nếu không Microsoft Defender SmartScreen sẽ chặn app với thông báo "Windows protected your PC": bấm chuột phải vào file zip, chọn **Properties**, đánh dấu **Unblock** rồi bấm **OK**. Trong PowerShell có thể chạy `Unblock-File .\ClaudeHop-<version>-windows-x64.zip` thay cho các bước đó.
 
 Giải nén rồi chạy lệnh sau trong PowerShell, ở thư mục vừa giải nén:
 
