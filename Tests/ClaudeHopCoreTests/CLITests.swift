@@ -204,11 +204,15 @@ final class CLITests: XCTestCase {
     func testSyncNowWithoutMasterIsHarmless() async throws {
         let store = ProfileStore(rootDirectory: storeDir)
         let app = FakeClaudeApp()
+        app.isRunning = true
         let io = Capture()
         let cli = cli(store, app, io)
-        let status = await cli.run(["sync", "--no-launch"])
+        let status = await cli.run(["sync"])
         XCTAssertEqual(status, 0, io.errors.joined())
         XCTAssertTrue(store.profiles.isEmpty)
+        // Claude đang chạy không bị tắt rồi mở lại khi không có gì để đồng bộ.
+        XCTAssertEqual(app.events, [])
+        XCTAssertTrue(app.isRunning)
     }
 
     // Tray hỏi mỗi giờ với --if-due: chưa tới lịch (mỗi ngày một lần) thì không gọi mạng.

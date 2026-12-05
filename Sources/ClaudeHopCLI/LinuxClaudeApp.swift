@@ -3,9 +3,9 @@ import ClaudeHopCore
 import Foundation
 import Glibc
 
-// Thoát / mở Claude Desktop trên Linux. Anthropic không phát hành bản Linux chính thức; các bản cộng
-// đồng (vd claude-desktop-debian: /usr/bin/claude-desktop → electron + app.asar trong
-// /usr/lib/claude-desktop, hoặc AppImage) đều là Electron dùng ${XDG_CONFIG_HOME:-~/.config}/Claude.
+// Thoát / mở Claude Desktop trên Linux. Bản chính thức của Anthropic (beta, gói .deb: /usr/bin/claude-desktop
+// → /usr/lib/claude-desktop/claude-desktop) và các bản cộng đồng (vd claude-desktop-debian, AppImage) đều
+// là Electron dùng ${XDG_CONFIG_HOME:-~/.config}/Claude.
 //
 // Tìm process qua /proc của chính user: exe hoặc argv[0] có "claude-desktop" / "Claude.AppImage" /
 // ".mount_Claude" (KHÔNG khớp `claude` của Claude Code); argv[1] chỉ tính khi argv[0] là Electron hoặc
@@ -23,7 +23,7 @@ public final class LinuxClaudeApp: ClaudeAppController {
     struct ClaudeProcess {
         let pid: pid_t
         let arguments: [String]
-        var isMain: Bool { !arguments.contains { $0.hasPrefix("--type=") } }
+        var isMain: Bool { LinuxClaudeLayout.isMainProcess(arguments: arguments) }
     }
 
     public var isInstalled: Bool { launchCommand() != nil }
@@ -124,9 +124,10 @@ public final class LinuxClaudeApp: ClaudeAppController {
             guard stat("/proc/\(entry)", &info) == 0, info.st_uid == me,
                   let raw = FileManager.default.contents(atPath: "/proc/\(entry)/cmdline"), !raw.isEmpty
             else { return nil }
-            let arguments = raw.split(separator: 0, omittingEmptySubsequences: false)
-                .map { String(decoding: $0, as: UTF8.self) }
-                .filter { !$0.isEmpty }
+            let arguments = LinuxClaudeLayout.splitRewrittenCommandLine(
+                raw.split(separator: 0, omittingEmptySubsequences: false)
+                    .map { String(decoding: $0, as: UTF8.self) }
+                    .filter { !$0.isEmpty })
             let exe = (try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/\(entry)/exe")) ?? ""
             guard Self.isClaudeDesktop(arguments: arguments, executable: exe),
                   Self.usesDataDirectory(arguments: arguments)

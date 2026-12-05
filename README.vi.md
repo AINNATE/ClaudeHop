@@ -51,10 +51,10 @@ ClaudeHop là app miễn phí, mã nguồn mở, chạy trên thanh menu hoặc 
 | Nền tảng | Yêu cầu |
 |---|---|
 | macOS | macOS 13 trở lên (Apple silicon hoặc Intel). Build từ mã nguồn: Xcode Command Line Tools có Swift 5.10 trở lên. |
-| Linux | Một bản Claude Desktop do cộng đồng đóng gói (vd [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)). Gói release cần máy x86_64, glibc 2.38 trở lên (Ubuntu 24.04, Debian 13, Fedora 39 hoặc mới hơn) và libcurl 4; trên bản phân phối cũ hơn, hãy build từ mã nguồn với [Swift 5.10+](https://www.swift.org/install/linux/). Icon trên khay cần Python 3 với GTK 3 và AppIndicator, và một panel hiển thị được icon StatusNotifier (trên GNOME là extension AppIndicator). |
+| Linux | Claude Desktop cho Linux: bản chính thức của Anthropic (beta, Ubuntu 22.04+ hoặc Debian 12+) hoặc một bản do cộng đồng đóng gói như [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian). Gói release cần máy x86_64, glibc 2.38 trở lên (Ubuntu 24.04, Debian 13, Fedora 39 hoặc mới hơn) và libcurl 4; trên bản phân phối cũ hơn, hãy build từ mã nguồn với [Swift 5.10+](https://www.swift.org/install/linux/). Icon trên khay cần Python 3 với GTK 3 và AppIndicator, và một panel hiển thị được icon StatusNotifier (trên GNOME là extension AppIndicator). |
 | Windows | Windows 10 hoặc 11 (x64) và Claude Desktop cho Windows. Build từ mã nguồn: [Swift cho Windows](https://www.swift.org/install/windows/) và Visual Studio 2022 Build Tools (CI dùng Swift 6.4.3). |
 
-Anthropic không phát hành Claude Desktop cho Linux. ClaudeHop chạy với các bản đóng gói cộng đồng lưu dữ liệu tại `~/.config/Claude` (hoặc `$XDG_CONFIG_HOME/Claude`).
+Anthropic phát hành Claude Desktop cho Linux dạng gói `.deb` (beta) cho Ubuntu và Debian; cài bằng `sudo apt install claude-desktop` từ repo APT của Anthropic, theo hướng dẫn [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux). ClaudeHop cũng chạy với các bản do cộng đồng đóng gói cho bản phân phối khác. Bản nào cũng được, miễn là lưu dữ liệu tại `~/.config/Claude` (hoặc `$XDG_CONFIG_HOME/Claude`).
 
 ## Cài đặt
 
@@ -282,7 +282,7 @@ Có, nếu bạn bật đồng bộ **Session** cho tài khoản đó. Session C
 Chỉ trên máy của bạn, được mã hoá bằng kho khoá của hệ điều hành (Keychain, libsecret hoặc DPAPI). ClaudeHop không gửi gì lên máy chủ nào; app chỉ tải bản cập nhật của chính nó từ GitHub Releases.
 
 **Có chạy với Claude Desktop trên Linux không?**
-Có, với các bản Claude Desktop do cộng đồng đóng gói lưu dữ liệu tại `~/.config/Claude`, ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
+Có. ClaudeHop chạy với bản Claude Desktop chính thức cho Linux của Anthropic (beta) và với các bản do cộng đồng đóng gói lưu dữ liệu tại `~/.config/Claude`, ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
 
 ## Phát triển
 

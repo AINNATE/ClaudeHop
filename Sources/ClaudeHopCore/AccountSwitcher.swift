@@ -91,7 +91,9 @@ public final class AccountSwitcher {
     // Đồng bộ ngay mà không đổi tài khoản: lưu tài khoản đang mở, gộp section của nó về master,
     // đồng bộ session, rồi nhận cài đặt + section của master. Giống các bước đồng bộ khi đổi tài
     // khoản, chỉ khác là tài khoản đích chính là tài khoản đang mở.
+    // Không có master thì không có gì để đồng bộ: không tắt / mở lại Claude.
     public func syncNow() async throws {
+        guard store.masterProfile != nil else { return }
         try await perform(relaunch: false) {
             let current = try self.saveCurrentIfLoggedIn()
             var syncError: Error?

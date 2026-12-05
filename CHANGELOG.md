@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Linux: switching or saving an account no longer leaves Claude Desktop stuck
+  while quitting. ClaudeHop took every Chromium helper process (GPU, renderer,
+  zygote) for Claude's main process and stopped them all at once, so Claude
+  kept restarting its GPU process and never exited. It now asks only the main
+  process to quit.
+- Linux tray: **Force Quit** after **Save Current Account…** now force quits
+  Claude. Before, the retry saved nothing and showed the "did not quit in time"
+  error again.
+- `claudehop sync` without a master account no longer quits and reopens
+  Claude Desktop before saying there is nothing to sync.
+
 ## [1.1.0] - 2026-12-05
 
 First public release. ClaudeHop is now open source under the Apache License 2.0,

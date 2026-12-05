@@ -51,10 +51,10 @@ ClaudeHop is a free, open-source menu bar and system tray app that keeps a saved
 | Platform | Requirements |
 |---|---|
 | macOS | macOS 13 or later (Apple silicon or Intel). To build from source: Xcode Command Line Tools with Swift 5.10 or later. |
-| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)). The release package needs x86_64, glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 39 or newer) and libcurl 4; on older distributions, build from source with [Swift 5.10+](https://www.swift.org/install/linux/). For the tray: Python 3 with GTK 3 and AppIndicator bindings, and a panel that shows StatusNotifier icons (on GNOME, the AppIndicator extension). |
+| Linux | Claude Desktop for Linux: Anthropic's official build (beta, Ubuntu 22.04+ or Debian 12+) or a community build such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian). The release package needs x86_64, glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 39 or newer) and libcurl 4; on older distributions, build from source with [Swift 5.10+](https://www.swift.org/install/linux/). For the tray: Python 3 with GTK 3 and AppIndicator bindings, and a panel that shows StatusNotifier icons (on GNOME, the AppIndicator extension). |
 | Windows | Windows 10 or 11 (x64) with Claude Desktop for Windows. To build from source: [Swift for Windows](https://www.swift.org/install/windows/) and Visual Studio 2022 Build Tools (CI uses Swift 6.4.3). |
 
-Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude` (or `$XDG_CONFIG_HOME/Claude`).
+Anthropic ships Claude Desktop for Linux as a beta `.deb` for Ubuntu and Debian; install it with `sudo apt install claude-desktop` from Anthropic's APT repository, as described in [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux). ClaudeHop also works with community builds for other distributions. Any build works if it stores its data in `~/.config/Claude` (or `$XDG_CONFIG_HOME/Claude`).
 
 ## Installation
 
@@ -282,7 +282,7 @@ Yes, if you turn on **Sessions** sync for that account. Claude Code and Cowork s
 Only on your computer, encrypted with the operating system's key store (Keychain, libsecret or DPAPI). ClaudeHop sends nothing to any server; it only downloads its own updates from GitHub Releases.
 
 **Does it work with Claude Desktop on Linux?**
-Yes, with community builds of Claude Desktop that store data in `~/.config/Claude`, such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
+Yes. It works with Anthropic's official Claude Desktop for Linux (beta) and with community builds that store data in `~/.config/Claude`, such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
 
 ## Development
 

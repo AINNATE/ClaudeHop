@@ -68,6 +68,12 @@ def find_cli():
     return None
 
 
+# Thêm --force ngay sau tên lệnh: sau "--" (vd ["save", "--", name]) CLI coi mọi thứ là tên tài khoản,
+# nên "--force" ở cuối thành tên "a --force" và Claude không bao giờ bị buộc tắt.
+def with_force(arguments):
+    return arguments[:1] + ["--force"] + arguments[1:]
+
+
 class Tray:
     def __init__(self, cli):
         self.cli = cli
@@ -318,7 +324,7 @@ class Tray:
             if self.confirm(L("Claude Desktop is still running"),
                             L("It may be waiting for a dialog or finishing a task. Force quit it to continue switching?"),
                             L("Force Quit")):
-                self.run_async(arguments + ["--force"])
+                self.run_async(with_force(arguments))
                 return False
         elif code != 0 and "Cancelled" not in err:
             self.show_error(err.strip() or L("ClaudeHop"))
