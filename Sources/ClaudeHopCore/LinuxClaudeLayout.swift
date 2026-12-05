@@ -32,6 +32,22 @@ public enum LinuxClaudeLayout {
         return false
     }
 
+    // Chromium ghi đè dòng lệnh của process con (zygote, GPU, renderer, utility) thành MỘT chuỗi nối bằng
+    // dấu cách trong /proc/<pid>/cmdline, vd "/usr/lib/claude-desktop/claude-desktop --type=gpu-process …".
+    // Không tách lại thì "--type=" không được nhận ra, mọi process con bị coi là Claude chính và bị SIGTERM
+    // cùng lúc: GPU process chết giữa lúc thoát, Claude cứ khởi động lại nó và treo, không bao giờ thoát.
+    // Chỉ tách ở " --" để đường dẫn có dấu cách (vd "/home/me/My Apps/Claude.AppImage") vẫn nguyên.
+    public static func splitRewrittenCommandLine(_ arguments: [String]) -> [String] {
+        guard arguments.count == 1, arguments[0].contains(" --") else { return arguments }
+        let parts = arguments[0].components(separatedBy: " --")
+        return [parts[0]] + parts.dropFirst().map { "--" + $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    // Process chính (browser process) của Electron: process con nào cũng có --type=.
+    public static func isMainProcess(arguments: [String]) -> Bool {
+        !arguments.contains { $0.hasPrefix("--type=") }
+    }
+
     // Giá trị --user-data-dir=<dir> hoặc "--user-data-dir <dir>", nếu có.
     public static func userDataDirectory(arguments: [String]) -> String? {
         let key = "--user-data-dir"

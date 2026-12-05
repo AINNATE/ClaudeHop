@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: switching accounts and **Add Account…** now change the claude.ai
+  sign-in too. Claude Desktop for Windows keeps its cookies in `Network\Cookies`,
+  which ClaudeHop did not save or swap, so Claude stayed signed in to the
+  account that was open. Accounts saved with 1.1.0 on Windows have no cookies
+  in their saved sign-in: after updating, switch to each one, sign in again if
+  Claude asks, and choose **Save Current Account…**.
+- Windows tray and macOS app: changes made with the `claudehop` command while
+  the tray or app is running (accounts saved, renamed or deleted, sync options,
+  master account) now show up in the menu and are no longer overwritten. The
+  tray kept the account list it read at startup and wrote it back at the next
+  switch, so a renamed account got its old name back and an account saved from
+  the command line disappeared from the list.
+- Two accounts can no longer have the same name. Renaming or saving an account
+  with the name of another one (ignoring case) now shows an error, because
+  `claudehop switch <name>` and the other commands always picked the first of
+  them. Saving a new account with a name already in use no longer quits Claude
+  first.
+- Linux: switching or saving an account no longer leaves Claude Desktop stuck
+  while quitting. ClaudeHop took every Chromium helper process (GPU, renderer,
+  zygote) for Claude's main process and stopped them all at once, so Claude
+  kept restarting its GPU process and never exited. It now asks only the main
+  process to quit.
+- Linux tray: **Force Quit** after **Save Current Account…** now force quits
+  Claude. Before, the retry saved nothing and showed the "did not quit in time"
+  error again.
+- `claudehop sync` without a master account no longer quits and reopens
+  Claude Desktop before saying there is nothing to sync.
+
 ## [1.1.0] - 2026-12-05
 
 First public release. ClaudeHop is now open source under the Apache License 2.0,

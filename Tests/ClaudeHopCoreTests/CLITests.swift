@@ -171,6 +171,37 @@ final class CLITests: XCTestCase {
     }
 
     @MainActor
+    func testSaveAndRenameRejectTheNameOfAnotherAccount() async throws {
+        let store = ProfileStore(rootDirectory: storeDir)
+        let app = FakeClaudeApp()
+        let io = Capture()
+        let cli = cli(store, app, io)
+        try signIn(as: "acc-a")
+        _ = try store.saveCurrentLogin(into: nil, name: "Personal")
+        try signIn(as: "acc-b")
+        _ = try store.saveCurrentLogin(into: nil, name: "Work")
+
+        var status = await cli.run(["rename", "Work", "personal"])
+        XCTAssertEqual(status, 1)
+        XCTAssertEqual(store.profiles.map(\.name), ["Personal", "Work"])
+
+        // Đang đăng nhập acc-b ("Work"): "save Personal" là đổi tên, cũng bị chặn.
+        status = await cli.run(["save", "Personal"])
+        XCTAssertEqual(status, 1)
+
+        // Tài khoản mới mang tên đã có: báo lỗi mà không tắt / mở lại Claude.
+        try signIn(as: "acc-c")
+        app.isRunning = true
+        app.events = []
+        io.errors = []
+        status = await cli.run(["save", "work"])
+        XCTAssertEqual(status, 1)
+        XCTAssertTrue(io.errors.joined().contains("\"work\""), io.errors.joined())
+        XCTAssertEqual(app.events, [])
+        XCTAssertEqual(store.profiles.map(\.name), ["Personal", "Work"])
+    }
+
+    @MainActor
     func testForceQuitNeedsConfirmation() async throws {
         let store = ProfileStore(rootDirectory: storeDir)
         let app = FakeClaudeApp()
@@ -204,11 +235,15 @@ final class CLITests: XCTestCase {
     func testSyncNowWithoutMasterIsHarmless() async throws {
         let store = ProfileStore(rootDirectory: storeDir)
         let app = FakeClaudeApp()
+        app.isRunning = true
         let io = Capture()
         let cli = cli(store, app, io)
-        let status = await cli.run(["sync", "--no-launch"])
+        let status = await cli.run(["sync"])
         XCTAssertEqual(status, 0, io.errors.joined())
         XCTAssertTrue(store.profiles.isEmpty)
+        // Claude đang chạy không bị tắt rồi mở lại khi không có gì để đồng bộ.
+        XCTAssertEqual(app.events, [])
+        XCTAssertTrue(app.isRunning)
     }
 
     // Tray hỏi mỗi giờ với --if-due: chưa tới lịch (mỗi ngày một lần) thì không gọi mạng.

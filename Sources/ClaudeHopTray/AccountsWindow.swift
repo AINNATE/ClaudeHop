@@ -90,6 +90,7 @@ final class AccountsWindow: WindowHandler {
     // Gọi sau mỗi thay đổi (kể cả từ menu) để cửa sổ khớp với ProfileStore.
     func reload() {
         guard let hwnd else { return }
+        store.reloadIfChanged()
         for control in controls { DestroyWindow(control) }
         controls.removeAll()
 

@@ -174,6 +174,8 @@ final class TrayApp: WindowHandler {
     private func showMenu() {
         guard let hwnd, let menu = CreatePopupMenu() else { return }
         defer { DestroyMenu(menu) }
+        // CLI có thể đã đổi danh sách tài khoản trong lúc tray đang chạy.
+        store.reloadIfChanged()
         let busy = switcher.isBusy
         let current = switcher.currentProfile
         let currentUUID = ClaudeDesktop.currentAccountUUID()

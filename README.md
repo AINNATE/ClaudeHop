@@ -15,6 +15,12 @@
 
 English · [Tiếng Việt](README.vi.md)
 
+**Sponsored by**
+
+<a href="https://snapgen.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/snapgen.png" width="240" alt="Snapgen.ai: free unlimited AI video generator"></a>
+<a href="https://vidogrid.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/vidogrid.png" width="240" alt="VidoGrid.ai: AI video, image and voice studio"></a>
+<a href="https://ainnate.com/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/ainnate.png" width="240" alt="AINNATE: from idea to product"></a>
+
 <img src="docs/demo-switch-en.gif" width="720" alt="ClaudeHop demo: clicking Personal in the menu bar switches Claude Desktop from the Work account, and the same sessions are still there">
 
 </div>
@@ -45,10 +51,10 @@ ClaudeHop is a free, open-source menu bar and system tray app that keeps a saved
 | Platform | Requirements |
 |---|---|
 | macOS | macOS 13 or later (Apple silicon or Intel). To build from source: Xcode Command Line Tools with Swift 5.10 or later. |
-| Linux | A community build of Claude Desktop (e.g. [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)). The release package needs x86_64, glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 39 or newer) and libcurl 4; on older distributions, build from source with [Swift 5.10+](https://www.swift.org/install/linux/). For the tray: Python 3 with GTK 3 and AppIndicator bindings, and a panel that shows StatusNotifier icons (on GNOME, the AppIndicator extension). |
+| Linux | Claude Desktop for Linux: Anthropic's official build (beta, Ubuntu 22.04+ or Debian 12+) or a community build such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian). The release package needs x86_64, glibc 2.38 or later (Ubuntu 24.04, Debian 13, Fedora 39 or newer) and libcurl 4; on older distributions, build from source with [Swift 5.10+](https://www.swift.org/install/linux/). For the tray: Python 3 with GTK 3 and AppIndicator bindings, and a panel that shows StatusNotifier icons (on GNOME, the AppIndicator extension). |
 | Windows | Windows 10 or 11 (x64) with Claude Desktop for Windows. To build from source: [Swift for Windows](https://www.swift.org/install/windows/) and Visual Studio 2022 Build Tools (CI uses Swift 6.4.3). |
 
-Anthropic does not ship Claude Desktop for Linux. ClaudeHop works with community repackages that store data in `~/.config/Claude` (or `$XDG_CONFIG_HOME/Claude`).
+Anthropic ships Claude Desktop for Linux as a beta `.deb` for Ubuntu and Debian; install it with `sudo apt install claude-desktop` from Anthropic's APT repository, as described in [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux). ClaudeHop also works with community builds for other distributions. Any build works if it stores its data in `~/.config/Claude` (or `$XDG_CONFIG_HOME/Claude`).
 
 ## Installation
 
@@ -58,7 +64,7 @@ Get the package for your platform from the [latest release](https://github.com/A
 
 | Platform | Download |
 |---|---|
-| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.zip` |
+| macOS (Apple silicon and Intel) | `ClaudeHop-<version>-macos.dmg` (signed and notarized), or `ClaudeHop-<version>-macos.zip` |
 | Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
@@ -66,9 +72,9 @@ Then follow the steps for your platform below. Installed packages keep themselve
 
 ### macOS
 
-Unzip `ClaudeHop-<version>-macos.zip` and move `ClaudeHop.app` to `/Applications`.
+Open `ClaudeHop-<version>-macos.dmg` and drag `ClaudeHop.app` to the **Applications** folder. The app in the DMG is signed with a Developer ID and notarized by Apple, so it opens like any other app.
 
-ClaudeHop is not notarized by Apple, so macOS blocks it the first time you open it. On macOS 15 (Sequoia) and later:
+The `.zip` package holds an ad-hoc signed copy of the same app (it is what installed copies use to update themselves). If you install from the zip, unzip it and move `ClaudeHop.app` to `/Applications`. macOS blocks this copy the first time you open it. On macOS 15 (Sequoia) and later:
 
 1. Open `ClaudeHop.app`. macOS says it could not verify the app; click **Done**.
 2. Open **System Settings ▸ Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the message about ClaudeHop. Confirm with your password or Touch ID.
@@ -84,7 +90,7 @@ cd ClaudeHop
 ./scripts/build-app.sh --install
 ```
 
-This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it. A copy you build yourself is not quarantined, so macOS opens it without the steps above.
+This builds the app, installs it to `/Applications/ClaudeHop.app` and launches it. A copy you build yourself is not quarantined, so macOS opens it without the zip steps above.
 
 ### Linux
 
@@ -276,7 +282,7 @@ Yes, if you turn on **Sessions** sync for that account. Claude Code and Cowork s
 Only on your computer, encrypted with the operating system's key store (Keychain, libsecret or DPAPI). ClaudeHop sends nothing to any server; it only downloads its own updates from GitHub Releases.
 
 **Does it work with Claude Desktop on Linux?**
-Yes, with community builds of Claude Desktop that store data in `~/.config/Claude`, such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
+Yes. It works with Anthropic's official Claude Desktop for Linux (beta) and with community builds that store data in `~/.config/Claude`, such as [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
 
 ## Development
 

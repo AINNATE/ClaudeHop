@@ -15,6 +15,12 @@
 
 [English](README.md) · Tiếng Việt
 
+**Nhà tài trợ**
+
+<a href="https://snapgen.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/snapgen.png" width="240" alt="Snapgen.ai: free unlimited AI video generator"></a>
+<a href="https://vidogrid.ai/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/vidogrid.png" width="240" alt="VidoGrid.ai: AI video, image and voice studio"></a>
+<a href="https://ainnate.com/?utm_source=github&utm_medium=readme&utm_campaign=claudehop"><img src="docs/sponsors/ainnate.png" width="240" alt="AINNATE: from idea to product"></a>
+
 <img src="docs/demo-switch-vi.gif" width="720" alt="Demo ClaudeHop: bấm Cá nhân trên thanh menu, Claude Desktop chuyển từ tài khoản Công ty và các session vẫn còn nguyên">
 
 </div>
@@ -45,10 +51,10 @@ ClaudeHop là app miễn phí, mã nguồn mở, chạy trên thanh menu hoặc 
 | Nền tảng | Yêu cầu |
 |---|---|
 | macOS | macOS 13 trở lên (Apple silicon hoặc Intel). Build từ mã nguồn: Xcode Command Line Tools có Swift 5.10 trở lên. |
-| Linux | Một bản Claude Desktop do cộng đồng đóng gói (vd [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian)). Gói release cần máy x86_64, glibc 2.38 trở lên (Ubuntu 24.04, Debian 13, Fedora 39 hoặc mới hơn) và libcurl 4; trên bản phân phối cũ hơn, hãy build từ mã nguồn với [Swift 5.10+](https://www.swift.org/install/linux/). Icon trên khay cần Python 3 với GTK 3 và AppIndicator, và một panel hiển thị được icon StatusNotifier (trên GNOME là extension AppIndicator). |
+| Linux | Claude Desktop cho Linux: bản chính thức của Anthropic (beta, Ubuntu 22.04+ hoặc Debian 12+) hoặc một bản do cộng đồng đóng gói như [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian). Gói release cần máy x86_64, glibc 2.38 trở lên (Ubuntu 24.04, Debian 13, Fedora 39 hoặc mới hơn) và libcurl 4; trên bản phân phối cũ hơn, hãy build từ mã nguồn với [Swift 5.10+](https://www.swift.org/install/linux/). Icon trên khay cần Python 3 với GTK 3 và AppIndicator, và một panel hiển thị được icon StatusNotifier (trên GNOME là extension AppIndicator). |
 | Windows | Windows 10 hoặc 11 (x64) và Claude Desktop cho Windows. Build từ mã nguồn: [Swift cho Windows](https://www.swift.org/install/windows/) và Visual Studio 2022 Build Tools (CI dùng Swift 6.4.3). |
 
-Anthropic không phát hành Claude Desktop cho Linux. ClaudeHop chạy với các bản đóng gói cộng đồng lưu dữ liệu tại `~/.config/Claude` (hoặc `$XDG_CONFIG_HOME/Claude`).
+Anthropic phát hành Claude Desktop cho Linux dạng gói `.deb` (beta) cho Ubuntu và Debian; cài bằng `sudo apt install claude-desktop` từ repo APT của Anthropic, theo hướng dẫn [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux). ClaudeHop cũng chạy với các bản do cộng đồng đóng gói cho bản phân phối khác. Bản nào cũng được, miễn là lưu dữ liệu tại `~/.config/Claude` (hoặc `$XDG_CONFIG_HOME/Claude`).
 
 ## Cài đặt
 
@@ -58,7 +64,7 @@ Tải gói cho nền tảng của bạn từ [bản phát hành mới nhất](ht
 
 | Nền tảng | Gói |
 |---|---|
-| macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.zip` |
+| macOS (Apple silicon và Intel) | `ClaudeHop-<version>-macos.dmg` (đã ký và notarize), hoặc `ClaudeHop-<version>-macos.zip` |
 | Windows (x64) | `ClaudeHop-<version>-windows-x64.zip` |
 | Linux (x86_64) | `ClaudeHop-<version>-linux-x86_64.tar.gz` |
 
@@ -66,9 +72,9 @@ Sau đó làm theo các bước cho nền tảng của bạn bên dưới. Bản
 
 ### macOS
 
-Giải nén `ClaudeHop-<version>-macos.zip` rồi chuyển `ClaudeHop.app` vào `/Applications`.
+Mở `ClaudeHop-<version>-macos.dmg` rồi kéo `ClaudeHop.app` vào thư mục **Applications**. App trong DMG được ký bằng Developer ID và đã được Apple notarize, nên mở như mọi app khác.
 
-ClaudeHop chưa được Apple notarize, nên lần đầu mở macOS sẽ chặn app. Trên macOS 15 (Sequoia) trở lên:
+Gói `.zip` chứa cùng app nhưng chỉ ký ad-hoc (đây là gói các bản đã cài dùng để tự cập nhật). Nếu cài từ zip, giải nén rồi chuyển `ClaudeHop.app` vào `/Applications`. Lần đầu mở, macOS sẽ chặn bản này. Trên macOS 15 (Sequoia) trở lên:
 
 1. Mở `ClaudeHop.app`. macOS báo không xác minh được app; bấm **Done** (Xong).
 2. Mở **System Settings ▸ Privacy & Security** (Cài đặt hệ thống ▸ Quyền riêng tư & Bảo mật), cuộn xuống phần **Security** (Bảo mật), bấm **Open Anyway** (Vẫn mở) cạnh dòng thông báo về ClaudeHop. Xác nhận bằng mật khẩu hoặc Touch ID.
@@ -84,7 +90,7 @@ cd ClaudeHop
 ./scripts/build-app.sh --install
 ```
 
-Lệnh này build app, cài vào `/Applications/ClaudeHop.app` rồi mở app. Bản bạn tự build không bị gắn cờ quarantine, nên macOS mở luôn, không cần các bước trên.
+Lệnh này build app, cài vào `/Applications/ClaudeHop.app` rồi mở app. Bản bạn tự build không bị gắn cờ quarantine, nên macOS mở luôn, không cần các bước cho gói zip ở trên.
 
 ### Linux
 
@@ -276,7 +282,7 @@ Có, nếu bạn bật đồng bộ **Session** cho tài khoản đó. Session C
 Chỉ trên máy của bạn, được mã hoá bằng kho khoá của hệ điều hành (Keychain, libsecret hoặc DPAPI). ClaudeHop không gửi gì lên máy chủ nào; app chỉ tải bản cập nhật của chính nó từ GitHub Releases.
 
 **Có chạy với Claude Desktop trên Linux không?**
-Có, với các bản Claude Desktop do cộng đồng đóng gói lưu dữ liệu tại `~/.config/Claude`, ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
+Có. ClaudeHop chạy với bản Claude Desktop chính thức cho Linux của Anthropic (beta) và với các bản do cộng đồng đóng gói lưu dữ liệu tại `~/.config/Claude`, ví dụ [claude-desktop-debian](https://github.com/aaddrick/claude-desktop-debian).
 
 ## Phát triển
 
