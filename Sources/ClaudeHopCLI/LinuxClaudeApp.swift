@@ -3,9 +3,9 @@ import ClaudeHopCore
 import Foundation
 import Glibc
 
-// Thoát / mở Claude Desktop trên Linux. Anthropic không phát hành bản Linux chính thức; các bản cộng
-// đồng (vd claude-desktop-debian: /usr/bin/claude-desktop → electron + app.asar trong
-// /usr/lib/claude-desktop, hoặc AppImage) đều là Electron dùng ${XDG_CONFIG_HOME:-~/.config}/Claude.
+// Thoát / mở Claude Desktop trên Linux. Bản chính thức của Anthropic (beta, gói .deb: /usr/bin/claude-desktop
+// → /usr/lib/claude-desktop/claude-desktop) và các bản cộng đồng (vd claude-desktop-debian, AppImage) đều
+// là Electron dùng ${XDG_CONFIG_HOME:-~/.config}/Claude.
 //
 // Tìm process qua /proc của chính user: exe hoặc argv[0] có "claude-desktop" / "Claude.AppImage" /
 // ".mount_Claude" (KHÔNG khớp `claude` của Claude Code); argv[1] chỉ tính khi argv[0] là Electron hoặc
